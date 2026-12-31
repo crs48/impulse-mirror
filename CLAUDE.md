@@ -29,27 +29,24 @@ current shape:
   cooldown window (a burst of re-opens inside the window is ONE reach, and the
   re-fires record nothing new). Holds the user's reflection as free text
   (`reflection` — the *reason*, in their own words), its input method, and
-  `intercepted` (false = slid through while paused). `surface` is a typed
-  vocabulary (the `Surface` enum; stored as its raw string, read via
+  `intercepted` (was the question shown, on screen or as a notification; false
+  when paused or only counting. It never means blocked, 0094). `surface` is a
+  typed vocabulary (the `Surface` enum; stored as its raw string, read via
   `reach.surfaceKind`).
 
 Privacy is FLAT (0054, superseding 0002's per-target `isSensitive`): there is
 no sensitive flag on any model. One Settings switch (`AppLock`) puts the
-mirror, journal, weekly review, and export behind Face ID. Everything is
+mirror, Overview, journal, weekly review, and export behind Face ID. Everything is
 on-device regardless; web reaches never enter the corpus.
 
 That is the whole model. **We track reaches, reasons (the user's words), and
 times — nothing else.** Whether a reach "opened" is deliberately not a metric
 (Ananta, 0054): the `Open` model and every reader of it are gone — the
 walked-away wrapped card (deck is five kinds now), the Door Turner archetype,
-the digest's opened/outcome vocabulary, the export's `opens` field (the export
-is `schemaVersion` 8 — 4 dropped opens, 5 dropped the sensitivity flag, 6
-added the `event` axis: "open" | "close" | "journal", 0087, 7 made the file
-the whole reach log and 8 added the coverage to analyse it, both 0093), and
-the corpus `opens` column. Time-on-site
-went the same way (0054): there is no `WebVisit` model and the Safari
-extension logs no duration slices — web targets exist to intercept, not to
-measure stays.
+the digest's opened/outcome vocabulary, the export's `opens` field, and the
+corpus `opens` column. Time-on-site went the same way (0054): there is no
+`WebVisit` model and the Safari extension logs no duration slices — web targets
+exist to intercept, not to measure stays.
 
 One caveat to "the user's own words" (0071): a reflection is **usually** their
 prose, but not always. The intercept's guided drawer composes a sentence out of
@@ -60,14 +57,67 @@ verbatim `ownWords` quote card** (via `WeeklyDigest.quotableAnswers`, supplied
 by `RealWeekDigest` because a digest cannot see how a reflection was entered).
 Guided sentences stay in the reach log, where they belong — they are real
 reasons. Adding a new `InputMethod` case is **not** a schema change;
-`inputMethod` has always been a `String?`.
+`inputMethod` has always been a `String?`. A tapped notification opens the same
+drawer with questions of its own (0094). `GuidedScript.script(for:tapped:isCustom:)`
+is the one place that decides what is asked, and a new script joins the list at the
+top of `GuidedReflectionTests`, which checks its wording and the drawer's height.
 
 Counting rule (in `MirrorStats.reaches`): every `Reach` counts except the two
 non-reach surfaces in `MirrorStats.uncounted` — `manual` (a reflection started
 deliberately from the mirror is journaling, never a reach) and `closeIntent`
 (0087: a session note answered after the app closed; the session's reach was
 already counted at the open). (The old rule "manual counts if it opened" died
-with opens.)
+with opens.) `byHand` (0094, "I'm Reaching for It" on a mirror the person named)
+starts from the mirror too and DOES count. To ask whether a reflection came from
+outside the app, use `Surface.startsInApp`, never a comparison with `manual`.
+
+**Mirrors a person names themself (0094)**: a console game, a book, an app the
+catalog does not know. An ordinary `Target` with no scheme, no bundle id and no
+catalog key; `Target.isCustom` tests all three, because a Mac target has no scheme
+either. `MirrorCreation.track(named:)` is the only way to make one. Nothing about
+it is unfinished when no automation has ever fired, so ask
+`AutomationVerification.setupPending(for:)`, not the version that takes an id. The
+typed name reaches no server: the weekly digest leaves these mirrors out, the
+research tally never looks the name up, and no analytics event carries it. Shortcuts
+is shown it, and the person's own export has it. A removed one is gone from the home
+and the add screen, and only the Overview and the export still list it; typing its
+name brings it back, at Minimal.
+
+**Two things are called cooldown.** `RetriggerGuard`'s 20 seconds break the loop
+and decide what one reach is: fixed, never a setting. `ScreenCooldown` (0094) is
+the setting: how often the reflection screen may open for one app, an hour unless
+somebody chooses otherwise. In between a Standard mirror asks like a Minimal one.
+It changes how loudly an open is asked about, never whether it counts. Whatever
+raises the screen over another app calls `ReflectionRouter.beginIntercept`, the only
+thing that starts one; links, tapped notifications, and reflections started in the
+app use `begin`.
+
+**The Overview (0094)** is the one page that looks back further than a mirror's two
+weeks, and the only one that still shows a removed mirror's history. `OverviewPage`
+works all of it out from a period, the chosen apps and their rows, and knows neither
+the store nor the clock, so every rule on it can be tested. Three to keep. No
+`@Query`: the home and a mirror have live ones underneath, and two on one model across
+a push hang the app. A stretch nobody watched is absent, never zero (0077). And two
+stretches are compared only when both are over and were watched from start to end.
+
+## Screens: three rules no ordinary test run shows broken (0094)
+
+iOS 17 is the floor, while CI and most simulators run something newer.
+
+- **The database goes on the root view, never only on the window.** When Shortcuts
+  starts the app, iOS 17 builds the first screen before it hands down what a
+  `WindowGroup` was given. Broken, the app ends itself and the question never appears.
+- **A screen that pushes a page with `navigationDestination(item:)` or `(isPresented:)`
+  does not read `dismiss` or `openURL` itself.** Broken, iOS 17 freezes on the tap.
+  `EnvironmentReader` and `.dismissed(when:)` are the way around it.
+- **A cover that holds state is the last modifier around its screen**, outside every
+  `ScrollViewReader` and `navigationDestination`. iOS photographs an app in light and in
+  dark whenever it leaves the screen, and SwiftUI may then build the cover again with
+  its state lost. The setup guide vanished that way while somebody was in Shortcuts.
+  iOS 18 and later do it, iOS 17 does not.
+
+`IOS17RulesTests` reads the first two off the code, and `GuideCoverTests` turns the
+lights off and on for the third. An iOS 17.5 simulator shows the first two happen.
 
 ## The Pro beta gate (0075, hidden by 0086, latch-only since 2026-09-16)
 
@@ -84,6 +134,18 @@ deliberately NOT touched: its `/v1/key` and Apple-notification routes,
 and `scripts/lib/harness.sh` still passes them because the desk's `loadEnv`
 requires them to boot. `Target.isPro` (the 0006 schema seam) also stays —
 removing it is a `VersionedSchema` change, not a cleanup.
+
+One call into the StoreKit framework came back with 0094, and it has nothing
+to do with money: `Core/AppStoreReview.swift` imports it for `requestReview`,
+Apple's own App Store review prompt. It is a review request, with no products
+and no purchases. Keep that the only file that imports StoreKit. It asks only
+somebody who opened the app themselves (`Core/Visit.swift`), so anything new
+that brings the app to the front, or sends people on to another app, has to say
+so there. That an automation, a notification or a link brought them in outlives
+the background on purpose: a background may be the lock button, and unlocking
+the phone is not opening the app. Apple's prompt comes down before a question of
+ours can show, because iOS would leave it up. What both files remember is device
+state, like the cooldown stamps in the sync rules below.
 
 `ProBeta` (Core/ProBeta.swift) is a runtime latch: a locked device sees no
 "Last weekly review" in Diagnostics and — the part that is not cosmetic —
@@ -188,26 +250,48 @@ takes an optional `Target` — a mirror shows only its own entries and is the
 only door. (0066 also made the JSON export developer-only with "users get no
 bulk export"; **superseded by 0086** — the export is a plain user feature in
 Settings' Privacy section now, and privacy.md offers it. Since 0093 it is
-labelled "Export your data" and the file is the whole reach log: schema 8,
-rows keyed `reaches`, wordless rows included, `intercepted` and `counted`
-columns, `inputMethod` never null. Sum `counted`, not rows, to match the
-mirror's number. The only rows withheld are `demoSeed` and `preview`.
-Schema 8 added two DERIVED blocks beside the log — `apps` (0077's
-observation windows) and `days` (one row per app per observed day, zeros
-included, counted rows only) — so a reader cannot mistake an unobserved day
-for a quiet one. They are redundant by construction, and
-`testTheGridTotalsEqualTheRawLog` is what keeps them honest: change how
-rows are counted and that assertion is the one that must move with it. Note
-the invariant is SCOPED — the grid covers targets that have observation
-windows, so a counted reach on a target without one (the parked
-`safariExt`, or a row whose 0077 backfill came up empty) is in the log and
-not in the grid. Nothing invents coverage for it.)
+labelled "Export your data" and the file is the whole reach log, wordless
+reaches included; the only rows withheld are `demoSeed`, `preview`, and journal
+entries without words.)
+
+**The export explains itself (0094, schema 9)**, because AI assistants are who
+reads it, and one took schema 8's `intercepted` for "blocked". Its notes come
+first, then the sums, then the rows. Three things to know before touching it:
+
+- **Every word used as a value lives in `ExportWords` and is explained in its
+  notes.** The notes describe the file and never tell the reader what to do.
+  `ExportWords.origin(of:)` is a switch without a default: a new `Surface` does
+  not build until someone has chosen its word.
+- **`reaches` holds what `MirrorStats.uncounted` lets through**, so its length is
+  the mirror's number; journaling and session notes are in `otherNotes`. The
+  sums (`totals`, `apps`, `months`, `days`) are redundant by construction, and
+  `assertAddsUp` in `ReflectionsExportTests` keeps them honest on every file a
+  test writes. A 0 on a tracked day is not proof of a quiet one: a window records
+  intent (0077), so an app whose automation was never set up reads all zeros, and
+  the `days` note says so. An app without observation windows (added on the Mac,
+  a parked web target, or a 0077 backfill that came up empty) has month lines but
+  no day lines, and null `daysTracked`: nothing invents coverage for it.
+- **The lab reads every `schemaVersion`** (`lab/src/core/schemas.ts`). A new one
+  has to be added there too, or the importer only says "unrecognised".
+
+**`AskText` is the same log as one message to an AI app (0094)**, made from the
+rows `ReflectionsExport.write` has just written. Text, because no documented way
+reliably hands Claude or ChatGPT a file together with a question from an iPhone,
+and about `AskText.limit` bytes, because a free assistant reads only so much at
+once. The totals cover everything. The tables go back 26 weeks and 36 months
+(the hours month by month: 12), the 25 most common answers are listed, a very
+long sentence is cut, and the oldest sentences are left out first. The text says
+so each time. It ends with a line the question asks for, so an assistant that was
+given only part of it can tell. It speaks in the first person, because it is sent
+as the person's own message. The app never sends it: it leaves through the share
+sheet or the clipboard, after a tap, under a sentence that says who gets it. When
+a word in the export is added or changed, change it in `AskText` by hand too.
 
 Build coverage caveat (0066): CI builds only the `ImpulseMirror` and
-`ImpulseMirrorMac` schemes, both in Debug — in two separate `app-ci.yml` jobs
-since 0068 (`test` and `build-mac`). So no CI job compiles the Release
-configuration — every `#if DEBUG` gate above is unverified by CI — and nothing
-compiles `ImpulseMirrorShare` at all. `app-ci.yml` no longer *triggers* on its
+`ImpulseMirrorMac` schemes, in two separate `app-ci.yml` jobs since 0068 (`test`
+and `build-mac`). Only the iOS app is also built in Release, for the simulator and
+after its tests have passed, so the Mac app's `#if DEBUG` gates are unverified by
+CI, and nothing compiles `ImpulseMirrorShare` at all. `app-ci.yml` no longer *triggers* on its
 path either (0068): the trigger without the build was twelve macOS minutes
 spent on a change nothing could observe.
 
@@ -270,7 +354,8 @@ touches `name` only; a stale-looking key ("x") is correct, not a bug.
 `SchemeRegistryFreezeTests` hardcodes every shipped key→scheme pair and is
 the tripwire. UUID-string identifiers still resolve (pre-0091 bindings,
 grandfathered custom targets); `Target.catalogKey` is backfilled by the
-V5 → V6 stage.
+V5 → V6 stage. UUID strings also name the mirrors a person named themself (0094),
+and those bindings do not survive a reinstall.
 
 ### Sync-readiness rules (0065) — read before changing a model
 
@@ -286,9 +371,10 @@ asserts the structural ones on every run:
   across devices and refuses the whole schema. Dedupe by natural key in app
   code — which `WebIngest`, `TrackedSitesView`, and `TrackedAppsView` already
   do, and which is the same key a future sync dedup pass would use:
-  `Target` → `bundleIdentifier` / `urlScheme`; `WebTarget` →
-  `host` + `matchScope` + `path`. **`Reach` never dedupes** — reaches are
-  append-only events, and two devices cannot create "the same" one.
+  `Target` → `bundleIdentifier` / `urlScheme`, or `MirrorName.key(displayName)`
+  for one the person named (0094), never the empty scheme those all share;
+  `WebTarget` → `host` + `matchScope` + `path`. **`Reach` never dedupes** —
+  reaches are append-only events, and two devices cannot create "the same" one.
 - **Every attribute optional or defaulted, every relationship optional with
   an inverse, no `.deny` delete rules.** Same CloudKit requirement. Schema
   defaults are not a licence to skip setting the value in `init`.
@@ -305,7 +391,7 @@ asserts the structural ones on every run:
   (`research.contributedWeeks` in UserDefaults) both mean *per device*
   today and would each produce N reviews and N corpus rows for one
   user-week once devices converge. Adding a third is not free.
-  Cooldown stamps (`RetriggerGuard`, `StampWindow`) are the deliberate
+  Cooldown stamps (`RetriggerGuard`, `ScreenCooldown`, `StampWindow`) are the deliberate
   counterexample: those SHOULD stay device-local — a reach on the phone must
   not suppress the reflection screen on the Mac.
 - **`Reach.reflection` stays cloud-encrypted.** Encryption status is part of

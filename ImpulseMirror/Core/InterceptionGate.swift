@@ -25,6 +25,15 @@ import Foundation
 ///     nothing. Pause sitting above this is the whole mental model of the
 ///     feature: a style is standing policy, a pause is a temporary override
 ///     of it, and resuming restores whatever the mirror was already set to.
+///     **A `.screen` mirror inside its screen cooldown steps down one notch
+///     (0094)**: it is read as `.notification` for this fire, so it posts the
+///     question where notifications are allowed and only counts where they are
+///     not. Nothing is stored, and the other two styles never look at it. Not
+///     to be confused with rule 1, which is about the same reach firing twice;
+///     this one is about a new reach that need not take over the screen.
+///
+/// In this file "cooldown" alone is always rule 1's 20-second window. The
+/// length the user sets is `ScreenCooldown`.
 ///
 /// **A paused fire deliberately does NOT arm the cooldown window** (Ananta, 0054
 /// review). The window belongs to an interception: it exists so the re-open that
@@ -71,7 +80,8 @@ enum InterceptionGate {
         /// not. Also where a `.notification` mirror lands on a device that
         /// has not allowed notifications: the stored style is NOT rewritten,
         /// so granting permission later restores the question with no user
-        /// action.
+        /// action. And, on such a device, a `.screen` mirror inside its
+        /// screen cooldown (0094).
         case countingOnly
     }
 
@@ -100,6 +110,14 @@ enum InterceptionGate {
             case .silent(.countingOnly): return true
             case .silent(.cooldown), .silent(.paused): return false
             }
+        }
+
+        /// Whether the reflection screen was due and its cooldown sent this
+        /// instead (0094). Read off the style rather than given a `Reason` of
+        /// its own: a `.screen` mirror has no other way to get either answer,
+        /// and no reader of a decision has to act differently because of it.
+        func standsInForScreen(of style: MirrorStyle) -> Bool {
+            style == .screen && (self == .notify || self == .silent(.countingOnly))
         }
     }
 
@@ -135,7 +153,11 @@ enum InterceptionGate {
         // is defined, once, for the gate and the four screens that used to
         // restate it. The stored style is never rewritten: the mirror stays
         // Minimal and simply behaves like Silent until permission comes back.
-        switch style.effective(notificationsAllowed: notificationsAllowed) {
+        // The screen cooldown leans on it (0094): held back, a Standard mirror
+        // does whatever a Minimal one would do on this device.
+        let heldBack = style == .screen && ScreenCooldown.isCooling(targetId)
+        let asked: MirrorStyle = heldBack ? .notification : style
+        switch asked.effective(notificationsAllowed: notificationsAllowed) {
         case .screen:       return .present
         case .count:        return .silent(.countingOnly)
         case .notification: return .notify

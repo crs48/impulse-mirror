@@ -1,7 +1,8 @@
 import Foundation
 import SwiftData
 
-/// Creating a Mirror for a catalog app — the one place it happens (0072).
+/// Creating a Mirror — the one place it happens (0072), for a catalog app and,
+/// since 0094, for one the person names themself.
 ///
 /// Extracted from `TrackedAppsView.open` when onboarding gained its own picker
 /// screen. Two screens creating targets meant two emitters of
@@ -57,7 +58,9 @@ enum MirrorCreation {
         let isFirst = existing.isEmpty
 
         let target: Target
-        if let found = existing.first(where: { $0.urlScheme == scheme }) {
+        // An empty scheme matches nothing (0094): Mac targets and mirrors people
+        // named themself all store one, and none of them is this app.
+        if let found = existing.first(where: { !scheme.isEmpty && $0.urlScheme == scheme }) {
             if !found.isTracked { found.isTracked = true }
             if let style { MirrorStyleWriter.apply(style, to: found, in: ctx) }
             // A keyless row revived through the catalog (a store whose V5 → V6
@@ -104,6 +107,74 @@ enum MirrorCreation {
         // extending its last one, so the removal gap survives in the record.
         target.beginObserving(in: ctx)
         ctx.saveRecordingFailure()
+    }
+
+    // MARK: - Mirrors a person names themself (0094)
+
+    /// What naming a mirror led to.
+    enum Naming {
+        /// Nothing in the name to read, so nothing happened.
+        case unusable
+        /// An app the catalog knows. Nothing was created: the caller sends the
+        /// person down that app's ordinary route.
+        case app(SchemeRegistry.Entry)
+        /// A mirror, on the list now. `wasTracked` is true when it already was,
+        /// and false both for a new one and for a removed one brought back.
+        case mirror(Target, wasTracked: Bool)
+    }
+
+    /// Put a mirror with this name on the list.
+    ///
+    /// The new row is an ordinary `Target` with no address, no bundle id and no
+    /// catalog key (`Target.isCustom`). It starts at Minimal whatever the
+    /// default is: we cannot send anyone back to it, so a screen in the way
+    /// would leave them stranded in this app. A removed one brought back starts
+    /// there again too. Its history returns and its old style does not, because
+    /// its automation is still in Shortcuts and would run in that style before
+    /// anything here had mentioned it.
+    ///
+    /// The name goes to the store and nowhere else. The funnel event carries no
+    /// name for any mirror, and that has to stay true for these.
+    @discardableResult
+    static func track(named typed: String, in ctx: ModelContext) -> Naming {
+        let existing = allTargets(in: ctx)
+        switch MirrorName.meaning(of: typed, among: existing) {
+        case .unusable:
+            return .unusable
+        case .app(let entry):
+            return .app(entry)
+        case .tracked(let target):
+            return .mirror(target, wasTracked: true)
+        case .removed(let target):
+            // Not one from before 0059: that has an address, so it takes an
+            // app's route, which asks.
+            retrack(target, style: target.isCustom ? .notification : nil, in: ctx)
+            return .mirror(target, wasTracked: false)
+        case .new(let name):
+            let target = Target(displayName: name, urlScheme: "",
+                                sfSymbol: "circle.dashed",
+                                sortOrder: existing.count, style: .notification)
+            ctx.insert(target)
+            target.beginObserving(in: ctx)
+            ctx.saveRecordingFailure()
+            if existing.isEmpty { UsageAnalytics.shared.send(.firstTargetAdded) }
+            return .mirror(target, wasTracked: false)
+        }
+    }
+
+    /// Give a mirror of the person's own another name, and say whether it took.
+    ///
+    /// Safe at any time: automations and reaches hold the row's id, never its
+    /// name. `MirrorName.clash` is what it can be refused for.
+    @discardableResult
+    static func rename(_ target: Target, to typed: String, in ctx: ModelContext) -> Bool {
+        guard target.isCustom, let name = MirrorName.clean(typed),
+              MirrorName.clash(renaming: target, to: name, among: allTargets(in: ctx)) == nil
+        else { return false }
+        guard name != target.displayName else { return true }
+        target.displayName = name
+        ctx.saveRecordingFailure()
+        return true
     }
 
     private static func allTargets(in ctx: ModelContext) -> [Target] {

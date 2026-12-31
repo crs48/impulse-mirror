@@ -246,8 +246,8 @@ enum CloseReflectGuard {
         // And no "our own intercept" check: the phantom close our UI causes
         // (covering the target fires its Is Closed) is already caught by
         // `tooShort` — the open side stamps its cooldown at the exact moments
-        // that cause it (escalation, hand-off, put-down), and that stamp is
-        // this guard's anchor.
+        // that cause it (escalation, hand-off, walking away from the
+        // question), and that stamp is this guard's anchor.
         // The anchor is the last moment we know the user went in: the
         // admitting reach, or the later hand-off stamp (openTarget after a
         // long dwell on the reflection screen). Whichever is later is when

@@ -20,8 +20,22 @@ struct ImpulseMirrorApp: App {
     @State private var onboardingPresenter = OnboardingPresenter.shared
     #endif
     #if DEBUG
-    @State private var debugMirror = false
+    @State private var debugCover: DebugCover?
     @State private var debugDiagnostics = false
+
+    /// The screens a launch argument can open over the root. One cover between
+    /// them, since SwiftUI is unreliable about stacking two on one view.
+    private enum DebugCover: Identifiable {
+        case mirror
+        case overview(OverviewPlace)
+
+        var id: String {
+            switch self {
+            case .mirror: "mirror"
+            case .overview: "overview"
+            }
+        }
+    }
     #endif
     init() {
         // 0050 — the weekly pre-warm's launch handlers. In init, not the .task
@@ -117,7 +131,7 @@ struct ImpulseMirrorApp: App {
                     #if DEBUG
                     // Preview affordances need targets to exist; seeding no longer
                     // creates any, so seed a couple here for the preview args.
-                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewPaused", "-previewWeeklyBackground", "-previewProvisionedReview", "-previewCloseQuestion"]
+                    let previewArgs = ["-previewFirstReflection", "-previewSecondReflection", "-previewMirror", "-previewOverview", "-previewPaused", "-previewWeeklyBackground", "-previewProvisionedReview", "-previewCloseQuestion"]
                     if previewArgs.contains(where: { ProcessInfo.processInfo.arguments.contains($0) }),
                        TargetStore.shared.all().isEmpty {
                         let ctx = AppDatabase.shared.context
@@ -137,7 +151,7 @@ struct ImpulseMirrorApp: App {
                                 // `DemoSeed` writes, so the seeded history
                                 // falls inside it.
                                 t.beginObserving(
-                                    at: Calendar.current.date(byAdding: .day, value: -90,
+                                    at: Calendar.current.date(byAdding: .day, value: -DemoSeed.watchedDays,
                                                               to: Date()) ?? Date(),
                                     in: ctx)
                             }
@@ -190,9 +204,80 @@ struct ImpulseMirrorApp: App {
                             ReflectionRouter.shared.begin(targetId: all[1].id, surface: Surface.preview.rawValue)
                         }
                     }
+                    // 0094 — the faces of the question that a launch cannot
+                    // otherwise reach:
+                    //   -previewOccasion noAddress | journal | afterClosing
+                    // `-previewStep` then takes the first tap on any of them,
+                    // and on the two reflections above.
+                    if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-previewOccasion") {
+                        let ctx = AppDatabase.shared.context
+                        // Found, or made. A name the catalog does not know has
+                        // no address.
+                        let mirror = { (name: String) -> UUID in
+                            let all = (try? ctx.fetch(FetchDescriptor<Target>())) ?? []
+                            if let kept = all.first(where: { $0.displayName == name }) { return kept.id }
+                            let e = SchemeRegistry.known.first { $0.name == name }
+                            let made = Target(displayName: name, urlScheme: e?.scheme ?? "",
+                                              catalogKey: e?.key, sortOrder: 9)
+                            ctx.insert(made)
+                            made.beginObserving(in: ctx)
+                            try? ctx.save()
+                            return made.id
+                        }
+                        switch ProcessInfo.processInfo.arguments.dropFirst(i + 1).first {
+                        case "noAddress":
+                            ReflectionRouter.shared.begin(targetId: mirror("Snacks"),
+                                                          surface: Surface.preview.rawValue)
+                        case "journal":
+                            // Over the mirror, where the real one starts.
+                            let id = mirror("Instagram")
+                            MirrorRouter.shared.show(id)
+                            try? await Task.sleep(for: .seconds(1))
+                            ReflectionRouter.shared.begin(targetId: id,
+                                                          surface: Surface.manual.rawValue)
+                        case "afterClosing":
+                            ReflectionRouter.shared.begin(targetId: mirror("Instagram"),
+                                                          surface: Surface.closeIntent.rawValue)
+                        default: break
+                        }
+                    }
                     if ProcessInfo.processInfo.arguments.contains("-previewMirror") {
                         DemoSeed.seedMirror(AppDatabase.shared.context)
-                        debugMirror = true
+                        debugCover = .mirror
+                    }
+                    // 0094 — the Overview, over a seeded history that has the
+                    // awkward cases in it. Companion args pick the scale, how
+                    // many periods back, one app, and the dates of a period of
+                    // one's own, counted in days back from today:
+                    //   -previewOverview -previewOverviewScale month
+                    //   -previewOverviewBack 1 -previewOverviewApp Instagram
+                    //   -previewOverviewFrom 80 -previewOverviewTo 0
+                    if ProcessInfo.processInfo.arguments.contains("-previewOverview") {
+                        let ctx = AppDatabase.shared.context
+                        DemoSeed.seedOverview(ctx)
+                        let args = ProcessInfo.processInfo.arguments
+                        func value(_ name: String) -> String? {
+                            args.firstIndex(of: name)
+                                .flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil }
+                        }
+                        let apps = OverviewApps(in: ctx)
+                        let app = value("-previewOverviewApp")
+                            .flatMap { name in apps.all.first { $0.displayName == name } }
+                        var place = OverviewPlace(
+                            scale: value("-previewOverviewScale").flatMap(OverviewScale.init(rawValue:)) ?? .week,
+                            filter: OverviewFilter(app?.id))
+                        for _ in 0..<(value("-previewOverviewBack").flatMap(Int.init) ?? 0) {
+                            place.step(-1, earliest: apps.earliest(place.filter), now: .now)
+                        }
+                        func daysAgo(_ name: String) -> Date? {
+                            value(name).flatMap(Int.init)
+                                .flatMap { Calendar.current.date(byAdding: .day, value: -$0, to: .now) }
+                        }
+                        if let from = daysAgo("-previewOverviewFrom") {
+                            place.scale = .custom
+                            place.pick(from: from, to: daysAgo("-previewOverviewTo") ?? .now)
+                        }
+                        debugCover = .overview(place)
                     }
                     // 0051 — open the diagnostics screen headlessly, with a couple
                     // of ledger rows seeded, so its rendering can be validated.
@@ -329,8 +414,16 @@ struct ImpulseMirrorApp: App {
                         startedAt: pending.startedAt,
                         surface: pending.surface,
                         mode: pending.mode,
-                        adoptedReachId: pending.reachId
+                        adoptedReachId: pending.reachId,
+                        fromNotification: pending.fromNotification
                     )
+                    // SwiftUI brings the same view back up for the next item,
+                    // so the next question stood there with the answers to the
+                    // last one, and wrote on its reach (0094).
+                    .id(pending.id)
+                }
+                .task(id: router.pending?.id) {
+                    await StayLit.whileNew { router.pending != nil }
                 }
                 // Completion by deed, mid-session (Ananta, 2026-08-24): the
                 // reflection that just ran IS the setup succeeding, and
@@ -368,7 +461,7 @@ struct ImpulseMirrorApp: App {
                         // synchronous and the system's answer is not. This is
                         // where a permission turned off in iOS Settings while
                         // we were away reaches it: one refresh per activation,
-                        // and the Minimal mirrors fall back to counting on the
+                        // and whatever would have notified counts instead on the
                         // very next fire. The sweep runs unconditionally, one
                         // XPC round trip on a path that already makes several
                         // — unlike the close side above, styles are not behind
@@ -396,14 +489,18 @@ struct ImpulseMirrorApp: App {
                 // resets them — SwiftUI would re-present the cover the
                 // moment the reflection ends.
                 .onChange(of: router.pending) { _, pending in
-                    guard pending != nil,
-                          pending?.surface != Surface.manual.rawValue else { return }
-                    debugMirror = false
+                    guard let pending, !pending.startsInApp else { return }
+                    debugCover = nil
                     debugDiagnostics = false
                 }
-                .fullScreenCover(isPresented: $debugMirror) {
-                    if let t = TargetStore.shared.all().first {
-                        NavigationStack { MirrorView(target: t) }
+                .fullScreenCover(item: $debugCover) { cover in
+                    NavigationStack {
+                        switch cover {
+                        case .mirror:
+                            if let t = TargetStore.shared.all().first { MirrorView(target: t) }
+                        case .overview(let place):
+                            OverviewView(place)
+                        }
                     }
                 }
                 // A sheet rather than a second fullScreenCover, since SwiftUI is
@@ -412,7 +509,12 @@ struct ImpulseMirrorApp: App {
                     NavigationStack { DiagnosticsView() }
                 }
                 #endif
+                // 0094 — on the screen, never on the window around it. When
+                // Shortcuts starts the app in the background, iOS 17 builds
+                // this screen before it passes on what the window was given,
+                // and to ask for reaches without a store is no empty answer:
+                // Core Data ends the app, so the reflection never came up.
+                .modelContainer(AppDatabase.shared.container)
         }
-        .modelContainer(AppDatabase.shared.container)
     }
 }

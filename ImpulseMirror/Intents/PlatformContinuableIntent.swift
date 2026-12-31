@@ -21,10 +21,14 @@ typealias PlatformContinuableIntent = ForegroundContinuableIntent
 ///     cooldown skip path stays in the background (loop stays broken).
 extension ForegroundContinuableIntent {
     func escalateToForeground() async throws {
-        if #available(iOS 26.0, *) {
-            try await continueInForeground(alwaysConfirm: false)
-        } else {
-            try await requestToContinueInForeground()
+        // 0094: marked here rather than in the intent, so that both of its
+        // ways forward (a reflection, incomplete setup) are covered.
+        try await Visit.shared.whileBroughtForward {
+            if #available(iOS 26.0, *) {
+                try await continueInForeground(alwaysConfirm: false)
+            } else {
+                try await requestToContinueInForeground()
+            }
         }
     }
 }

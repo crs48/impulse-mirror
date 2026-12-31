@@ -30,7 +30,8 @@ struct MacAppPicker: View {
                     row(app)
                 }
             } footer: {
-                Text("Impulse Mirror asks \"why are you opening this?\" the moment a tracked app comes forward. Nothing is blocked — the question is the whole intervention.")
+                // 0094 — true at every cooldown: not "the moment", and not each time.
+                Text("Impulse Mirror asks \"why are you opening this?\" when an app you track comes forward. You choose how often in Settings, under Cooldown. Nothing is blocked. The question is the whole intervention.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
@@ -57,6 +58,8 @@ struct MacAppPicker: View {
     private func setTracked(_ app: InstalledApp, _ on: Bool) {
         if let existing = targets.first(where: { $0.bundleIdentifier == app.bundleId }) {
             existing.isTracked = on           // keep the row + attempts (0016)
+            // As on iOS: an app turned back on starts afresh, cooldown included (0094).
+            if !on { Target.pruneResidue(for: existing.id) }
         } else if on {
             let maxOrder = targets.map(\.sortOrder).max() ?? -1
             ctx.insert(Target(displayName: app.name, urlScheme: "",

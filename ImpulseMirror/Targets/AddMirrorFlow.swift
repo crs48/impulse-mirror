@@ -7,7 +7,7 @@ import SwiftData
 /// 0090 put the style on the setup guide as a row, on the reasoning that
 /// someone adding their eighth mirror already has an opinion and should not be
 /// walked through a screen for it. On device that row read as a stray control
-/// inside a six-step instruction card — a setting sitting in the middle of a
+/// inside a card of numbered steps — a setting sitting in the middle of a
 /// walkthrough, with no relationship to the steps above or below it. The
 /// opinion is real; the place was wrong. Asked first, on its own screen, it is
 /// one decision made and closed before the connecting starts, and someone who
@@ -21,6 +21,10 @@ import SwiftData
 /// edge, out by the leading one. The style is not lost by going forward: every
 /// mirror's own screen carries `MirrorStyleRow`, and Settings → Mirror styles
 /// lists all of them.
+///
+/// A mirror the person named themself (0094) takes this walk only if they ask to
+/// connect it to an app. As it is, it is finished.
+///
 /// Where a tap in the catalog lands, as a value rather than as three branches
 /// inside a view (2026-09-08).
 ///
@@ -38,6 +42,10 @@ enum AddMirrorRoute: Equatable {
     /// The two-step cover. `asksStyle` opens it on the style step rather than
     /// the guide; `showsUntrack` renders the guide's remove row.
     case setup(asksStyle: Bool, showsUntrack: Bool)
+    /// A mirror that only ever asks when it is tapped (0094). There is no
+    /// automation to finish or to vouch for, so it gets the short page about
+    /// using it rather than the guide or the manage sheet.
+    case named(showsUntrack: Bool)
 
     /// A tap that MAKES a mirror: a new row, or an untracked one revived.
     /// It asks the style, and offers no removal — the row read as an exit
@@ -55,9 +63,18 @@ enum AddMirrorRoute: Equatable {
     /// (`AutomationVerification`), so a brand-new mirror asked this way would
     /// land on a sheet telling a Mac user it is already connected. The
     /// creating case is a constant for that reason, not a derivation.
-    static func existing(wasTracked: Bool, setupPending: Bool) -> AddMirrorRoute {
+    static func existing(wasTracked: Bool, setupPending: Bool,
+                         byHandOnly: Bool = false) -> AddMirrorRoute {
+        if byHandOnly { return .named(showsUntrack: wasTracked) }
         guard setupPending else { return .manage }
         return wasTracked ? .setup(asksStyle: false, showsUntrack: true) : .creating
+    }
+
+    /// The same for a row in hand, so no caller has to pair the questions up.
+    static func existing(_ target: Target, wasTracked: Bool) -> AddMirrorRoute {
+        existing(wasTracked: wasTracked,
+                 setupPending: AutomationVerification.setupPending(for: target),
+                 byHandOnly: AutomationVerification.isByHandOnly(target))
     }
 }
 
@@ -121,6 +138,7 @@ struct AddMirrorFlow: View {
             // the cover to close on the tap that means "continue").
             StylePickerView(app: target.displayName,
                             current: target.mirrorStyle,
+                            opensApp: !target.isCustom,
                             commitTitle: "Continue",
                             dismissesOnCommit: false) { style in
                 MirrorStyleWriter.apply(style, to: target, in: ctx)

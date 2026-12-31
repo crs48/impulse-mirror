@@ -10,6 +10,10 @@ struct DaySnapshot {
     let hourly: [Int]
     /// Per tracked app, from `MirrorStats.countByTarget`.
     let countsByTarget: [UUID: Int]
+    /// 0094 — did an app whose mirror is gone have reaches on this day too? They
+    /// are in neither number above, and the Overview, which does count them, has
+    /// to know that before it opens on the same day.
+    var omitsRemovedApps = false
 
     var total: Int { hourly.reduce(0, +) }
 

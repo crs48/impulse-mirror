@@ -5,20 +5,21 @@ title: Privacy Policy
 
 # Privacy Policy
 
-<p style="font-size:14px;color:var(--text-faint)">Last updated: August 29, 2026. A plain-language summary, not legal advice.</p>
+<p style="font-size:14px;color:var(--text-faint)">Last updated: December 26, 2026. A plain-language summary, not legal advice.</p>
 
 <div style="background:var(--color-chip);border-radius:18px;padding:20px 24px;margin:28px 0 0">
-  <p style="font-size:16px;line-height:1.6;font-weight:590;margin:0;color:var(--text);text-wrap:pretty">The short version: everything you reflect on and write stays on your phone, and we never receive it. No exceptions.</p>
+  <p style="font-size:16px;line-height:1.6;font-weight:590;margin:0;color:var(--text);text-wrap:pretty">The short version: everything you reflect on and write stays on your phone unless you send it somewhere yourself. We never receive it. No exceptions.</p>
 </div>
 
 ## What stays on your device
 
 The apps you reflect on, the reasons you give in your own words, and your
-journal entries live only on your device. There is no account. Because we never
-hold your data, we cannot see it, and we cannot recover it if you delete the
-app. A device backup is the only copy.
+journal entries live only on your device, unless you export them yourself. There
+is no account. Because we never hold your data, we cannot see it, and we cannot
+recover it if you delete the app. A device backup is the only copy, apart from
+what you export.
 
-## The two things the app can send
+## The two things the app can send us
 
 Both are on by default, each has its own switch in **Settings → Diagnostics &
 Data**, and neither can ever include a word you wrote:
@@ -69,25 +70,42 @@ server, not in any log.
 ## Exporting your data
 
 **Settings → Export your data** hands you a JSON file with your whole reach
-log: every time you reached for a tracked app, when it happened, which app it
-was, whether a reflection screen appeared, and the full text of anything you
-wrote or said. Reaches you skipped are in there too, with no text, because a
-record of the times you said nothing is part of the picture. So are the notes
-you wrote after closing an app and the reflections you started yourself, each
-marked as what it is. Before anything leaves, the app tells you how much there
-is and over what dates.
+log: every reach the app recorded, when it happened, which app it was for,
+whether you were asked about it and whether you answered, and the full text of
+anything you wrote or said. Reaches you skipped are in there too, with no text,
+because a record of the times you said nothing is part of the picture.
+The notes you wrote after closing an app and the reflections you started
+yourself have a list of their own. Before anything leaves, the app tells you
+how much there is and over what dates.
 
-The file also says which apps you were tracking and when, with a day-by-day
-count beside it. That is there so the numbers cannot mislead you: a day with
-no reaches reads as a zero, and a day before you started tracking an app is
-simply not in the file, so the two can never be confused. It arrives through
-the standard share sheet, whenever you want. If you've turned on the app lock,
-exporting asks for Face ID first, because the file contains everything.
+The file also says which apps you were tracking and when, as far as the app
+knows, with counts for each app, month, and day. Where it knows you were
+tracking an app, a day with nothing recorded reads as a zero. Where it knows you
+were not, there is no line at all.
+
+The file begins by explaining its own words and saying what the app does not
+record, so that you, or an AI assistant you choose to give it to, can read it
+without guessing. It arrives through the standard share sheet, whenever you
+want. If you've turned on the app lock, exporting asks for Face ID first,
+because the file contains everything.
+
+**Ask an AI About It**, on the same screen, lets you send your log to another
+app as text: a question to start from, the apps you track or have tracked and
+when, how often, at what hours and on which days of the week you reached for them,
+how often you were asked and answered, and your reflections and notes, newest first,
+as many as fit. You choose the app in the share sheet, or copy the text and paste it
+yourself. If you use the app's own copy button on an iPhone,
+the text is removed from that iPhone's clipboard after ten minutes. Until then
+your other Apple devices nearby may get it too, and what you paste stays where
+you pasted it. Nothing leaves until you choose an app or copy the text, and none
+of it comes to us. From then on, the privacy policy of the app you chose
+applies, not this one.
 
 ## Deleting your data
 
-Delete the app and your reflections go with it. There is no copy anywhere else,
-so there is nothing to request and no one to ask.
+Delete the app and your reflections go with it. We keep no copy, so there is
+nothing to request from us. A file you saved, or a text you gave to another app,
+does not go with it: delete the file yourself, and delete the text in that app.
 
 ## Changes
 

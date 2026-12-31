@@ -15,10 +15,14 @@ final class GuidedReflectionTests: XCTestCase {
 
     private let app = "Twitter"
 
-    /// Both scripts (0087 added the session one). Every copy-rule test below
-    /// walks this list, so a third script joins the lints by joining it.
+    /// Every script there is. Every copy-rule test below walks this list, so
+    /// one more joins the lints by joining it, and `testWhichScriptAScreenAsks`
+    /// knows a script that has not.
     private let scripts: [(name: String, script: [GuidedQuestion])] = [
         ("standard", GuidedScript.standard),
+        ("standardCustom", GuidedScript.standardCustom),
+        ("fromNotification", GuidedScript.fromNotification),
+        ("fromNotificationCustom", GuidedScript.fromNotificationCustom),
         ("afterClosing", GuidedScript.afterClosing),
     ]
 
@@ -39,20 +43,30 @@ final class GuidedReflectionTests: XCTestCase {
     /// option counts, so a script of any length joins the walk), and the
     /// thing this is really guarding is that no pairing of clauses produces
     /// a sentence that trips the checks further down this file.
+    ///
+    /// And after every answer of it, because they can leave after any of them
+    /// and that is then what is kept.
     func testEveryCombinationComposesCleanly() {
         for (name, script) in scripts {
             var picks = Array(repeating: 0, count: script.count)
             while true {
                 var answers = GuidedAnswers(script: script)
-                picks.forEach { answers.choose($0) }
                 let context = "\(name) \(picks.map(String.init).joined(separator: "/"))"
+                for (question, pick) in zip(script, picks) {
+                    let before = answers.sentence(appName: app)
+                    answers.choose(pick)
+                    let clause = question.options[pick].clause?
+                        .replacingOccurrences(of: GuidedScript.appToken, with: app)
+                    let said = [before, clause].compactMap { $0 }.joined(separator: " ")
+                    XCTAssertEqual(answers.sentence(appName: app) ?? "", said, context)
+                }
                 let sentence = answers.sentence(appName: app)
                 XCTAssertNotNil(sentence, context)
                 if let sentence {
                     XCTAssertFalse(sentence.contains(GuidedScript.appToken),
                                    "the app-name token must never survive into the words")
                     XCTAssertTrue(sentence.contains(app),
-                                  "the first clause always names the app (\(context))")
+                                  "one clause always names the app (\(context))")
                     assertLintClean(sentence, context: context)
                 }
                 // Advance the odometer; done when it wraps.
@@ -65,6 +79,23 @@ final class GuidedReflectionTests: XCTestCase {
                 }
                 if digit < 0 { break }
             }
+        }
+    }
+
+    /// Answers given from the notification read in the order they were given
+    /// (0094), and what somebody named themself was reached for, not opened.
+    func testTheNotificationsAnswersFlattenIntoOneSentence() {
+        for (script, purpose) in [
+            (GuidedScript.fromNotification, "I opened Twitter without meaning to."),
+            (GuidedScript.fromNotificationCustom, "I reached for Twitter without meaning to."),
+        ] {
+            var answers = GuidedAnswers(script: script)
+            answers.choose(3)   // Killing time
+            XCTAssertEqual(answers.sentence(appName: app), "Right now I am killing time.")
+            answers.choose(1)   // No
+            answers.choose(1)   // Bad
+            XCTAssertEqual(answers.sentence(appName: app),
+                           "Right now I am killing time. \(purpose) I feel bad about this reach.")
         }
     }
 
@@ -85,7 +116,7 @@ final class GuidedReflectionTests: XCTestCase {
     /// entry in neither of them while still looking like one in the store.
     /// (`ReflectionsExport` stopped filtering in 0093 — it exports wordless
     /// reaches on purpose — but it trims before asking, so an empty string
-    /// still exports as a null `text`, not as words.)
+    /// still exports as a null `reflection`, not as words.)
     func testAnUnansweredFlowIsNilRatherThanEmpty() {
         XCTAssertNil(GuidedAnswers().sentence(appName: app))
     }
@@ -164,7 +195,70 @@ final class GuidedReflectionTests: XCTestCase {
         XCTAssertNil(answers.current)
     }
 
-    // MARK: - The script's copy rules
+    // MARK: - One script per way in (0094)
+
+    /// They are put together from shared questions, so this is what comes out,
+    /// spelled out. For an app, not a word of it is new except the "Did you
+    /// open" of somebody who has.
+    func testEveryWordOfTheOpeningScripts() {
+        let reasons = ["Research: Right now I am looking something up.",
+                       "A specific task: Right now I am in the middle of something.",
+                       "Relaxing: Right now I am chilling.",
+                       "Killing time: Right now I am killing time.",
+                       "Something else: "]
+        let feelings = ["Good: I feel good about this reach.",
+                        "Bad: I feel bad about this reach.",
+                        "Neutral: I don't feel much either way about it."]
+        let opened = ["Yes: I opened Twitter on purpose.",
+                      "No: I opened Twitter without meaning to."]
+        let reached = ["Yes: I reached for Twitter on purpose.",
+                       "No: I reached for Twitter without meaning to."]
+
+        let now = "Where are you up to right now?"
+        let banner = "What impulse brought you to Twitter just now?"
+        let feeling = "How do you feel about this reach?"
+
+        for (script, words) in [
+            (GuidedScript.standard, [("Are you opening Twitter on purpose?", opened),
+                                     (now, reasons), (feeling, feelings)]),
+            (GuidedScript.standardCustom, [("Are you reaching for Twitter on purpose?", reached),
+                                           (now, reasons), (feeling, feelings)]),
+            (GuidedScript.fromNotification, [(banner, reasons),
+                                             ("Did you open Twitter on purpose?", opened),
+                                             (feeling, feelings)]),
+            (GuidedScript.fromNotificationCustom, [(banner, reasons),
+                                                   ("Did you reach for Twitter on purpose?", reached),
+                                                   (feeling, feelings)]),
+        ] {
+            XCTAssertEqual(script.map { $0.promptText(appName: app) }, words.map(\.0))
+            for (question, expected) in zip(script, words.map(\.1)) {
+                XCTAssertEqual(question.options.map {
+                    "\($0.label): \($0.clause ?? "")"
+                        .replacingOccurrences(of: GuidedScript.appToken, with: app)
+                }, expected)
+            }
+        }
+    }
+
+    /// All the choosing there is, and none of it leads to a script the copy
+    /// rules below have not walked.
+    func testWhichScriptAScreenAsks() {
+        for (mode, tapped, isCustom, expected) in [
+            (.beforeOpening, false, false, "standard"),
+            (.beforeOpening, false, true, "standardCustom"),
+            (.beforeOpening, true, false, "fromNotification"),
+            (.beforeOpening, true, true, "fromNotificationCustom"),
+            (.afterClosing, false, false, "afterClosing"),
+            (.afterClosing, false, true, "afterClosing"),
+            (.afterClosing, true, false, "afterClosing"),
+            (.afterClosing, true, true, "afterClosing"),
+        ] as [(ReflectionMode, Bool, Bool, String)] {
+            let asked = GuidedScript.script(for: mode, tapped: tapped, isCustom: isCustom)
+            XCTAssertEqual(scripts.first { $0.script == asked }?.name, expected)
+        }
+    }
+
+    // MARK: - The scripts' copy rules
 
     /// `RealWeekDigest.logRow` renders a reach as one line of a markdown table
     /// split on `" | "`, and `WeeklyDigest.loggedAnswers` splits it back to
@@ -202,13 +296,26 @@ final class GuidedReflectionTests: XCTestCase {
         }
     }
 
-    /// Chips have to be scannable at arm's length and the drawer is a fixed
+    /// Chips have to be scannable at arm's length and the drawer keeps one
     /// height, so a label that wraps is a design bug rather than a taste one.
     func testChipLabelsStayShort() {
         for (name, script) in scripts {
             for question in script {
                 for option in question.options {
                     XCTAssertLessThanOrEqual(option.label.count, 16, "\(name): \(option.label)")
+                }
+            }
+        }
+    }
+
+    /// The drawer keeps one height from the first question to the last, and the
+    /// field it writes into does not scroll while it is up. The app's name
+    /// comes on top of this.
+    func testQuestionsAndSentencesStayShort() {
+        for (name, script) in scripts {
+            for question in script {
+                for text in [question.prompt] + question.options.compactMap(\.clause) {
+                    XCTAssertLessThanOrEqual(text.count, 45, "\(name): \(text)")
                 }
             }
         }
@@ -249,8 +356,7 @@ final class GuidedReflectionTests: XCTestCase {
         XCTAssertEqual(InputMethod.resolve(voice: true, keyboard: true, guided: false), .mixed)
     }
 
-    /// The raw value is on the wire (the JSON export) and in every existing
-    /// store, so it is not free to rename.
+    /// The raw value is in every existing store, so it is not free to rename.
     func testTheStoredNameIsStable() {
         XCTAssertEqual(InputMethod.buttons.rawValue, "buttons")
         XCTAssertEqual(Reach(at: Date(), intercepted: true, reflection: "x",

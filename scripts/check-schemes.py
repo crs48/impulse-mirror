@@ -19,7 +19,9 @@ WHAT IT READS
 `SchemeRegistry.swift`, and nothing else, so the page cannot drift from what
 ships:
 
-  - **Verified** entries, with the date each was last confirmed. Sorted oldest
+  - **New** addresses nobody has tapped yet, first (0094): entries with an
+    empty `verifiedOn`, and wishlist lines marked `guess:`.
+  - **Shipping** entries, with the date each was last confirmed. Sorted oldest
     first, because staleness is the thing you are hunting.
   - **Wanted** entries, parsed out of the wishlist comment, each showing the
     candidate that was tried and failed. Re-testing one is how it graduates.
@@ -66,12 +68,19 @@ from pathlib import Path
 
 REGISTRY = Path(__file__).resolve().parent.parent / "ImpulseMirror/Core/SchemeRegistry.swift"
 
+# `aliases:` is optional and always last (0065).
 ENTRY_RE = re.compile(
-    r'Entry\(name: "([^"]+)", scheme: "([^"]*)", verifiedOn: "([^"]*)", '
-    r'symbol: "[^"]*", category: \.(\w+)\)'
+    r'Entry\(key: "[^"]+", name: "([^"]+)", scheme: "([^"]*)", verifiedOn: "([^"]*)", '
+    r'symbol: "[^"]*", category: \.(\w+)(?:, aliases: \[[^\]]*\])?\)'
 )
+# Any catalog row, whatever its labels are. The count in `read_catalog` must not
+# share ENTRY_RE's idea of an Entry: it used to look for the same first label, so
+# when 0091 put `key:` ahead of `name:` both found nothing, 0 matched 0, and the
+# page listed no shipped app at all until 0094.
+ROW_RE = re.compile(r"^\s+Entry\(", re.M)
 # Wishlist lines look like:  //   Temu                       tried: temu://
-WANTED_RE = re.compile(r"^    //   (\S.*?)\s+tried: (\S+)$", re.M)
+# or, while nobody has tapped the candidate, `guess:` in place of `tried:`.
+WANTED_RE = re.compile(r"^    //   (\S.*?)\s+(tried|guess): (\S+)$", re.M)
 
 
 def read_catalog(source: str):
@@ -80,15 +89,16 @@ def read_catalog(source: str):
         {"name": n, "scheme": s, "on": on, "category": c}
         for n, s, on, c in ENTRY_RE.findall(source)
     ]
-    wanted = [{"name": n, "scheme": s} for n, s in WANTED_RE.findall(source)]
+    wanted = [{"name": n, "scheme": s, "tapped": how == "tried"}
+              for n, how, s in WANTED_RE.findall(source)]
     # Oldest verification first: the whole point is finding what has gone stale.
     # Both regexes are pinned to the exact shape of a line in SchemeRegistry,
     # and that coupling has already broken once: inserting `verifiedOn` between
     # `scheme` and `symbol` silently reset 33 symbols in the generator that fed
     # this file. Here the same drift would render a blank page, which reads as
     # "nothing to check" rather than "the parser is broken". Fail loudly.
-    expected = source.count("Entry(name:")
-    if len(verified) != expected:
+    expected = len(ROW_RE.findall(source))
+    if not verified or len(verified) != expected:
         sys.exit(f"parsed {len(verified)} of {expected} Entry lines from "
                  f"SchemeRegistry.swift — the Entry format has drifted from "
                  f"ENTRY_RE. Exact, not a threshold: a one-row loss is silent "
@@ -305,10 +315,27 @@ def build(source: str) -> str:
         badge = " &middot; universal link" if is_universal_link(e) else ""
         return f"<div class='meta'>verified {html.escape(e['on'])}{badge}</div>"
 
+    def new_meta(e):
+        badge = " &middot; universal link" if is_universal_link(e) else ""
+        what = "in the catalog" if "on" in e else "a guess"
+        # This page is open in the very browser that address opens, so nothing
+        # leaves the screen for the page to notice.
+        here = (" &middot; not from this page: use the app, or an Open URLs action in Shortcuts"
+                if e["name"] == "Safari" else "")
+        return f"<div class='meta stale'>{what}, never tapped{badge}{here}</div>"
+
     def wanted_meta(_):
         return "<div class='meta stale'>candidate &mdash; tried and failed</div>"
 
+    new = ([e for e in verified if not e["on"]]
+           + [e for e in wanted if not e["tapped"]])
+    verified = [e for e in verified if e["on"]]
+    wanted = [e for e in wanted if e["tapped"]]
+
     body = []
+    if new:
+        body.append(f"<h2>Start here &middot; {len(new)} new &middot; never tapped</h2>")
+        body.append(f"<div class='card'>{rows(new, new_meta)}</div>")
     if verified:
         body.append(f"<h2>Shipping &middot; {len(verified)} &middot; oldest first</h2>")
         body.append(f"<div class='card'>{rows(verified, verified_meta)}</div>")

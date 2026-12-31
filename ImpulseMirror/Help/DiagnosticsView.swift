@@ -40,8 +40,8 @@ struct DiagnosticsView: View {
             // the app's one mention of it.
             Section {
                 Text(ProBeta.shared.isActive
-                    ? "Everything you log stays on this device. The one exception: when the AI writes your weekly review, that week's reasons go to the AI provider."
-                    : "Everything you log stays on this device. We never receive it.")
+                    ? "Everything you log stays on this device unless you export it yourself. One thing is sent for you: when the AI writes your weekly review, that week's reasons go to the AI provider."
+                    : "Everything you log stays on this device unless you export it yourself. We never receive it.")
                     .font(.footnote)
             }
 

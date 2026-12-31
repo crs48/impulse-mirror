@@ -4,13 +4,13 @@ import SwiftUI
 /// prose) — the guided walk, and the one place it is written.
 ///
 /// This is the step every app in this category hits and most users fail at:
-/// iOS offers no API to create a personal automation and no deep link to the
-/// new-automation screen, so the automation has to be built by hand and all we
-/// can do is name its ingredients exactly and open the right tab. The screen
-/// now does that in two layers: a diagram of the mechanics (what the
-/// automation *is*), and six collapsed steps of how to build it, each
+/// iOS offers no API to create a personal automation, so it has to be built by
+/// hand and all we can do is name its ingredients exactly and open the right
+/// place. The screen now does that in two layers: a diagram of the mechanics
+/// (what the automation *is*), and collapsed steps of how to build it, each
 /// expanding to the detail for that step. Collapsed, the whole thing reads in
-/// five seconds; the detail is opt-in.
+/// five seconds; the detail is opt-in. Shortcuts was rebuilt in iOS 27, so
+/// there are two sets of steps, and `ShortcutWalk` holds both (0094).
 ///
 /// Shared by onboarding and by `AppSetupView`'s add-a-mirror sheet, per 0031's
 /// rule that there is exactly one per-app setup surface "so they can't drift".
@@ -61,11 +61,17 @@ struct ShortcutSetupGuide: View {
     /// row to content (Ananta, 2026-08-24). Driven by the scroll offset.
     @State private var scrolledIntoSteps = false
 
-    /// Step 7 (0078): when the test launch left the app, and what came of it.
+    /// The test (0078): when the test launch left the app, and what came of it.
     /// `testStartedAt` non-nil means a verdict is owed the next time the app
     /// is active; both are per-presentation, like the accordion itself.
+    #if DEBUG
+    @State private var testOnAppear = false
+    #endif
     @State private var testStartedAt: Date?
     @State private var testResult: TestVerdict?
+    /// 0094 — have they left since the test began? Only a mirror we cannot open
+    /// needs asking: its test starts with them still here.
+    @State private var leftForTest = false
     @Environment(\.scenePhase) private var scenePhase
 
     /// The test's four endings. The two self-resolving misconfigurations are
@@ -82,58 +88,26 @@ struct ShortcutSetupGuide: View {
 
     private var app: String { target.displayName }
 
-    /// The action's name as it appears in Shortcuts. Quoted in step 5 because
-    /// the user has to find this exact string in a long list.
-    private static let actionName = "Reflect Before Opening"
-
     /// Title Case, per the app's rule on `PrimaryAction`: short prepositions
     /// stay lowercase, so "via" does.
     private var title: String { "Connect \(app) via Apple Shortcuts" }
 
+    /// Silent never asks (0094), and this comes right after somebody picked it.
+    private var asks: Bool { target.mirrorStyle != .count }
+
     private var subtitle: Text {
-        Text("Impulse Mirror uses Apple Shortcuts to appear when you reach for \(app). Setup will take ")
+        Text("Impulse Mirror uses Apple Shortcuts to \(asks ? "appear" : "notice") when you reach for \(app). Setup will take ")
         + Text("about a minute").fontWeight(.semibold)
         + Text(".")
     }
 
-    // Real content (Ananta's mocks, 2026-08-21): a one-line instruction and,
-    // in the expanded row, a `ShortcutStepArt` drawing of the screen it
-    // refers to. Step 4's picture says it all, so it carries no line. Step 6
-    // keeps the "same app" teaching — the single highest-failure detail
-    // (0031) — as the *why* behind setting it twice.
-    private var steps: [(title: String, detail: String?)] {
-        [
-            // The link is the same Automations-tab URL the footer button
-            // opens (`ShortcutsApp.automationsTab`), inline where the app is
-            // first named (Ananta, 2026-08-24).
-            ("Create a new automation",
-             "Open the [Shortcuts app](shortcuts://automations), go to "
-             + "Automation, tap +."),
-            ("Select \u{201C}App\u{201D} as the trigger",
-             "Scroll down a bit, or search \u{201C}app.\u{201D}"),
-            ("Configure the automation",
-             "Set the app to \(app).\n"
-             + "Select \u{201C}Run Immediately\u{201D} to skip the pop-up "
-             + "each time it runs."),
-            ("Tap \u{201C}Create New Shortcut\u{201D}", nil),
-            ("Find \u{201C}\(Self.actionName)\u{201D}",
-             "Search for \u{201C}\(Self.actionName).\u{201D} "
-             + "Tap the result with our icon."),
-            ("Set the app one more time",
-             "Apple doesn\u{2019}t tell us which app triggered the shortcut, "
-             + "so choose \(app) here too. That\u{2019}s how your mirror knows "
-             + "which app to send you on to.\n"
-             + "When you\u{2019}re done, tap \u{2713} to save."),
-        ]
-    }
-
     var body: some View {
         ScrollViewReader { proxy in
-            guide(proxy)
+            guide(ShortcutWalk(.current, app: app, opensApp: !target.isCustom), proxy)
         }
     }
 
-    private func guide(_ proxy: ScrollViewProxy) -> some View {
+    private func guide(_ walk: ShortcutWalk, _ proxy: ScrollViewProxy) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 // Standalone draws its own header, in the shared component the
@@ -149,14 +123,17 @@ struct ShortcutSetupGuide: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                ConnectDiagram(app: app)
+                ConnectDiagram(app: app, lastStep: target.isCustom
+                               ? CustomMirrorCopy.diagramEnd(app, style: target.mirrorStyle)
+                               : "\(app) opens",
+                               asks: asks)
                     .padding(.top, OnboardingScreenHeader.toContent)
 
                 SectionLabel("How to connect")
                     .padding(.top, Tokens.Space.xl)
 
                 Card {
-                    ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                    ForEach(Array(walk.steps.enumerated()), id: \.offset) { index, step in
                         if index > 0 {
                             CardDivider(inset: Self.dividerInset)
                         }
@@ -166,26 +143,27 @@ struct ShortcutSetupGuide: View {
                             if let detail = step.detail {
                                 drawerText(detail)
                             }
-                            ShortcutStepArt(step: index + 1, app: app)
+                            ShortcutStepArt(drawing: step.drawing, app: app,
+                                            appInTrigger: walk.appInTrigger)
                                 .padding(.top, Tokens.Space.m)
                                 .padding(.bottom, Tokens.Space.s)
                         }
                         .id(Self.stepId(index + 1))
                     }
-                    // Step 7 (0078): the test. Not in `steps` because its
+                    // The test (0078). Not one of the walk's steps because its
                     // drawer is a live thing — a launch button and a verdict —
                     // rather than copy and a drawing.
                     CardDivider(inset: Self.dividerInset)
-                    AccordionStepRow(number: 7,
+                    AccordionStepRow(number: walk.testNumber,
                                      title: "Test your mirror",
                                      expandedStep: $expandedStep) {
                         testDrawer
                     }
-                    .id(Self.stepId(7))
+                    .id(Self.stepId(walk.testNumber))
                 }
                 .padding(.top, Tokens.Space.m)
-                // One attachment for all six rows, on the card: attached per
-                // row, six observers of the same value would tick at once.
+                // One attachment for all the rows, on the card: attached per
+                // row, every observer of the same value would tick at once.
                 // `toggled` — a drawer opening or closing is a state flip,
                 // and the light impact is the quietest beat in the vocabulary
                 // (Ananta, 2026-08-24: "minor").
@@ -242,13 +220,36 @@ struct ShortcutSetupGuide: View {
                 proxy.scrollTo(Self.stepId(step), anchor: .top)
             }
         }
+        // And again while the drawer opens (0094). A scroll goes only as far as
+        // the page reaches at that moment, and the page grows with the drawer, so
+        // the last steps stayed low: the test opened with its button behind "Open
+        // Shortcuts". A step that is at the top already does not move.
+        .task(id: expandedStep) {
+            guard let step = expandedStep else { return }
+            for _ in 1...3 {
+                guard (try? await Task.sleep(for: .seconds(0.15))) != nil else { return }
+                withAnimation(reduceMotion ? nil : Motion.content) {
+                    proxy.scrollTo(Self.stepId(step), anchor: .top)
+                }
+            }
+        }
+        #if DEBUG
+        .onAppear {
+            if testOnAppear {
+                testOnAppear = false
+                beginTest()
+            }
+        }
+        #endif
         // The test's verdict (0078). Delivered when this app comes forward
         // again after a test launch — which happens twice on success: once
         // when the intercept escalates over the target (the fire is recorded
         // BEFORE escalation, so `working` lands even then), and again when
         // the user comes back for good.
         .onChange(of: scenePhase) { _, phase in
-            guard phase == .active, let started = testStartedAt else { return }
+            if phase == .background { leftForTest = true }
+            guard phase == .active, let started = testStartedAt,
+                  leftForTest || !target.isCustom else { return }
             testStartedAt = nil
             // Every verdict is windowed to THIS test (review, 2026-08-24):
             // the sticky `hasFired` alone called a deleted automation
@@ -269,9 +270,29 @@ struct ShortcutSetupGuide: View {
                 testResult = .didNotFire
             }
         }
+        // A verdict pushes Try Again down, on iOS 27 all the way behind the
+        // footer. So it comes up, as far as the page goes, the way an opened
+        // row does (0094).
+        .onChange(of: testResult) { _, verdict in
+            guard verdict != nil else { return }
+            if verdict != .working { ScreenCooldown.testCameToNothing(target.id) }
+            withAnimation(reduceMotion ? nil : Motion.content) {
+                proxy.scrollTo(Self.verdictId, anchor: .top)
+            }
+        }
     }
 
-    /// Step 7's drawer: the invitation, the verdict when there is one, and
+    /// Prepare both windows before launching the app. A SwiftUI change
+    /// observer may otherwise run after Shortcuts has already fired.
+    private func beginTest() {
+        let now = Date()
+        ScreenCooldown.testWillStart(target.id, style: target.mirrorStyle, now: now)
+        testResult = nil
+        testStartedAt = now
+        leftForTest = false
+    }
+
+    /// The test's drawer: the invitation, the verdict when there is one, and
     /// the launch button. The button launches WITHOUT stamping
     /// `RetriggerGuard` — the intercept's own Continue stamps precisely so
     /// the automation's echo is swallowed, and here the echo is the test.
@@ -282,9 +303,14 @@ struct ShortcutSetupGuide: View {
         drawerText(testInvitation)
         if let testResult {
             testVerdict(testResult)
+                .id(Self.verdictId)
                 .padding(.top, Tokens.Space.m)
         }
-        if testResult != .working {
+        if target.isCustom, testStartedAt != nil {
+            verdictText(CustomMirrorCopy.testWaiting(app))
+                .padding(.top, Tokens.Space.m)
+                .padding(.bottom, Tokens.Space.s)
+        } else if testResult != .working {
             Button {
                 // A paused mirror fires silently, so a test during a pause
                 // could only mislead — say so instead of launching (review,
@@ -294,8 +320,10 @@ struct ShortcutSetupGuide: View {
                     testResult = .paused
                     return
                 }
-                testResult = nil
-                testStartedAt = Date()
+                beginTest()
+                // 0094 — there is nothing to launch, so opening it is theirs to
+                // do. The verdict on the way back is the same one.
+                if target.isCustom { return }
                 TargetLauncher.open(target) { opened in
                     if !opened {
                         testResult = .openFailed
@@ -303,7 +331,8 @@ struct ShortcutSetupGuide: View {
                     }
                 }
             } label: {
-                Text(testResult == nil ? "Open \(app)" : "Try Again")
+                Text(testResult != nil ? "Try Again"
+                     : target.isCustom ? CustomMirrorCopy.testAction : "Open \(app)")
                     .font(.amAction)
                     .foregroundStyle(Tokens.textPrimary)
                     .padding(.horizontal, Tokens.Space.l)
@@ -321,6 +350,9 @@ struct ShortcutSetupGuide: View {
     /// automation — it is the automation that counts — so all three are
     /// tested here; only the promise differs.
     private var testInvitation: String {
+        if target.isCustom {
+            return CustomMirrorCopy.testNote(app, style: target.mirrorStyle)
+        }
         switch target.mirrorStyle {
         case .screen:
             return "Tap below. \(app) should open with your mirror in front of it."
@@ -348,18 +380,20 @@ struct ShortcutSetupGuide: View {
             .accessibilityElement(children: .combine)
         case .wrongApp(let other):
             verdictText("Your mirror ran for \(other), not \(app). If that "
-                        + "isn\u{2019}t what you expected, open the automation in "
-                        + "Shortcuts and set App to \(app). Same app, both places.")
+                        + "isn\u{2019}t what you expected, open the automation in Shortcuts and "
+                        + (target.isCustom ? CustomMirrorCopy.wrongApp(app)
+                                           : "set App to \(app). Same app, both places."))
         case .paused:
             verdictText("Impulse Mirror is paused right now, so a test "
                         + "wouldn\u{2019}t show anything. Resume first, then test.")
         case .didNotFire:
             // Deliberately short: the checklist for "configured correctly" IS
-            // the six steps sitting directly above this row, each with its
+            // the steps sitting directly above this row, each with its
             // picture. A compressed restatement here would be a second, worse
-            // copy of them.
+            // copy of them. The hint names what no step does (0094).
             verdictText("Your mirror didn\u{2019}t run. Double check that your "
-                        + "automation is configured correctly.")
+                        + "automation is configured correctly."
+                        + ShortcutsVersion.current.didNotRunHint)
         case .openFailed:
             verdictText("\(app) didn\u{2019}t open. Is it installed on this device?")
         }
@@ -372,23 +406,23 @@ struct ShortcutSetupGuide: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// The shared voice of every drawer's copy line. Parsed with
-    /// whitespace-preserving markdown, NOT `Text(.init(_:))`: the default
-    /// parser folds a lone `\n` into a space, and steps 3 and 6 carry
-    /// deliberate small line breaks. Links (step 1's Shortcuts app) parse
-    /// either way.
-    private func drawerText(_ s: String) -> some View {
-        Text((try? AttributedString(
-            markdown: s,
-            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
-            ?? AttributedString(s))
+    /// The shared voice of every drawer's copy line. The steps arrive with
+    /// their link already read (`ShortcutWalk.copy`); a plain `String` is shown
+    /// exactly as it is, because it may hold an app's name (0094).
+    private func drawerText(_ s: AttributedString) -> some View {
+        Text(s)
             .font(.amBody)
             .foregroundStyle(Tokens.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, Tokens.Space.s)
     }
 
+    private func drawerText(_ s: String) -> some View {
+        drawerText(AttributedString(s))
+    }
+
     private static func stepId(_ number: Int) -> String { "step-\(number)" }
+    private static let verdictId = "verdict"
 
     private var actionFooter: some View {
         ActionStack {
@@ -411,11 +445,11 @@ struct ShortcutSetupGuide: View {
                                 action: onDone)
             }
             PrimaryAction("Open Shortcuts") {
-                // The bare scheme, not the Automations deep link: the
-                // deep link navigates on every tap, so returning to a
-                // half-built automation lost the user's place. The bare
-                // scheme foregrounds Shortcuts as it was, and step 1
-                // says where the Automation tab is. And no onDone():
+                // The bare scheme, not step 1's link: that link navigates
+                // on every tap (and on iOS 27 makes another empty shortcut),
+                // so returning to a half-built automation lost the user's
+                // place. The bare scheme foregrounds Shortcuts as it was,
+                // and step 1 says where to go from there. And no onDone():
                 // finishing on the way out is how the instructions
                 // vanished before the user was done reading them.
                 if let url = ShortcutsApp.app { openURL(url) }
@@ -517,6 +551,11 @@ private struct GuideScrollOffsetKey: PreferenceKey {
 /// is `OnboardingMotion.connectDot`, the sanctioned exception named there.
 private struct ConnectDiagram: View {
     let app: String
+    /// Handed in, because on a mirror the person named themself (0094) the last
+    /// step can be theirs, and the picture must not promise it.
+    let lastStep: String
+    /// False for Silent, which only counts (0094).
+    let asks: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -543,18 +582,18 @@ private struct ConnectDiagram: View {
                 squareTile("bubble.left")
             }
             dots(gap: 0)
-            column(caption: "your mirror asks why") {
+            column(caption: asks ? "your mirror asks why" : "your mirror counts it") {
                 mirrorTile
             }
             dots(gap: 1)
-            column(caption: "\(app) opens") {
+            column(caption: lastStep) {
                 squareTile("arrow.up.right")
             }
         }
         // One utterance: the diagram is a sentence drawn as a picture, and
         // three tiles plus captions read as six stops saying less.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("You reach for \(app). Your mirror asks why. \(app) opens.")
+        .accessibilityLabel("You reach for \(app). Your mirror \(asks ? "asks why" : "counts it"). \(lastStep).")
     }
 
     private func column(caption: String,
@@ -602,7 +641,7 @@ private struct ConnectDiagram: View {
                 .fill(Tokens.chip)
                 .frame(width: 66, height: 66)
                 .overlay(
-                    Image(systemName: "mic")
+                    Image(systemName: asks ? "mic" : "number")
                         .font(.system(size: 26, weight: .medium))
                         .foregroundStyle(Tokens.onChip)
                 )
@@ -659,8 +698,8 @@ private struct AccordionStepRow<Drawer: View>: View {
     let number: Int
     let title: String
     @Binding var expandedStep: Int?
-    /// What the row reveals: copy and a drawing for the six build steps, the
-    /// live test for step 7. The row owns the header, the reveal mechanics,
+    /// What the row reveals: copy and a drawing for a build step, the live
+    /// test in the last row. The row owns the header, the reveal mechanics,
     /// and the accessibility shape; the drawer owns only its content.
     @ViewBuilder var drawer: () -> Drawer
 
@@ -674,6 +713,10 @@ private struct AccordionStepRow<Drawer: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
+                // The drawer's content goes in first, while the row still stands where it
+                // did (0094). Put in together with the movement it was at its final place
+                // at once, and showed its lower part while the row was still on the way.
+                everOpened = true
                 withAnimation(reduceMotion ? nil : Motion.content) {
                     expandedStep = isExpanded ? nil : number
                 }
@@ -717,16 +760,19 @@ private struct AccordionStepRow<Drawer: View>: View {
             // title to picture.
             VStack(alignment: .leading, spacing: 0) {
                 // Mounted on first expansion and kept thereafter (review,
-                // 2026-08-24): all seven drawers permanently built behind
+                // 2026-08-24): every drawer permanently built behind
                 // their clips meant hundreds of hidden views re-evaluated on
                 // every state change. `.identity` so the first mount arrives
                 // with no insertion fade — the fade-while-moving churn is the
                 // thing this drawer design exists to prevent.
-                if isExpanded || everOpened {
+                if everOpened {
                     drawer()
                         .transition(.identity)
                 }
             }
+            // As wide as the row from the start (0094). Empty it had no width, so the
+            // first opening also grew sideways and cut the drawing off at the right.
+            .frame(maxWidth: .infinity, alignment: .leading)
             // fixedSize first: without it the animating frame PROPOSES its
             // in-between heights to the content, and the drawing re-lays-out
             // every frame — its parts visibly moving relative to each other
@@ -737,15 +783,12 @@ private struct AccordionStepRow<Drawer: View>: View {
             .clipped()
             // `clipped()` clips drawing, not touches (review, 2026-08-24):
             // without this, a collapsed drawer's full-height content overhung
-            // the card invisibly and step 7's launch button answered taps on
+            // the card invisibly and the test's launch button answered taps on
             // blank paper.
             .allowsHitTesting(isExpanded)
             .accessibilityHidden(!isExpanded)
-            .onChange(of: isExpanded) { _, expanded in
-                if expanded { everOpened = true }
-            }
         }
-        // m + xs, not m: six rows at 16pt read as a table rather than six
+        // m + xs, not m: rows at 16pt read as a table rather than as
         // tappable steps, and the extra step per row is where most of the
         // card's new air comes from (Ananta, 2026-08-24 — "a little
         // cramped").
@@ -753,3 +796,13 @@ private struct AccordionStepRow<Drawer: View>: View {
         .padding(.horizontal, Tokens.gutter)
     }
 }
+
+#if DEBUG
+extension ShortcutSetupGuide {
+    /// The guide with its test just begun, which is otherwise a tap away (0094).
+    init(testing target: Target) {
+        self.init(target: target, onDone: {})
+        _testOnAppear = State(initialValue: true)
+    }
+}
+#endif

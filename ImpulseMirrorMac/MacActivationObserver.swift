@@ -59,12 +59,15 @@ final class MacActivationObserver {
         // to counting, which is the opposite of what this decision says.
         let style: MirrorStyle = target.mirrorStyle == .notification ? .screen : target.mirrorStyle
         // `false` explicitly: the Mac posts no notifications at all, and the
-        // line above has already collapsed `.notification` onto the panel, so
-        // there is nothing for this to gate. (The compiler asked, which is
-        // what requiring the parameter is for.)
+        // line above has already collapsed `.notification` onto the panel. So
+        // the one thing this decides here is that an app inside its screen
+        // cooldown is counted and nothing appears (0094).
         let decision = InterceptionGate.decide(targetId: target.id, style: style,
                                                notificationsAllowed: false)
         if decision.armsCooldown { RetriggerGuard.stamp(target.id) }
+        if decision.standsInForScreen(of: style) {
+            ScreenCooldownState.shared.openedQuietly(target.id)
+        }
         switch decision {
         case .silent(let reason):
             SilentOpen.record(reason, targetId: target.id, surface: "macAppOpen")
@@ -73,7 +76,7 @@ final class MacActivationObserver {
             // to the (still-frontmost) target, which does NOT re-post an activation —
             // but a quick Cmd-Tab away and back would, and that bounce shouldn't
             // re-prompt (same loop-breaker job as the iOS deep-link stamp, 0013).
-            ReflectionRouter.shared.begin(targetId: target.id, startedAt: Date(), surface: "macAppOpen")
+            ReflectionRouter.shared.beginIntercept(targetId: target.id, surface: "macAppOpen")
         }
     }
 }

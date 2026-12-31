@@ -40,6 +40,11 @@ struct JournalsListView: View {
         // Backgrounding re-locks (0054 review).
         .onChange(of: scenePhase) { _, phase in
             if AppLock.shouldRelock(on: phase) { unlocked = false }
+            if phase == .active { reload() }   // a notification may have been answered (0094)
+        }
+        // The question comes up over this page as well, and its words belong here.
+        .onChange(of: ReflectionRouter.shared.pending == nil) { _, isOver in
+            if isOver { reload() }
         }
     }
 
@@ -62,6 +67,7 @@ struct JournalsListView: View {
             if loaded && entries.isEmpty {
                 ContentUnavailableView("No entries yet", systemImage: "text.book.closed",
                                        description: Text(target.map {
+                                           $0.isCustom ? CustomMirrorCopy.journalEmpty($0.displayName) :
                                            "Reflections you write or speak before opening \($0.displayName) show up here."
                                        } ?? "Reflections you write or speak before opening an app show up here."))
             }
@@ -120,12 +126,33 @@ struct JournalsListView: View {
     /// happened and must keep counting (0045). Clearing `reflection` drops it from
     /// this list without touching the reach counts.
     private func delete(_ offsets: IndexSet) {
-        for i in offsets {
-            let entry = entries[i]
-            entry.reflection = nil
-            entry.inputMethod = nil
-        }
+        for i in offsets { JournalWords.clear(entries[i]) }
         ctx.saveRecordingFailure()
         reload()
+    }
+}
+
+/// A recording can outlive its screen. Deleting an entry also discards any
+/// transcripts still on their way to it, even if someone writes a new answer
+/// on the same reach before those words arrive.
+@MainActor
+enum JournalWords {
+    private static var pending: [UUID: Set<UUID>] = [:]
+
+    static func clear(_ entry: Reach) {
+        pending[entry.id] = nil
+        entry.reflection = nil
+        entry.inputMethod = nil
+    }
+
+    /// Track only in-flight work. Several recordings can belong to one reach.
+    static func beginTranscript(for id: UUID) -> @MainActor () -> Bool {
+        let token = UUID()
+        pending[id, default: []].insert(token)
+        return {
+            let kept = pending[id]?.remove(token) != nil
+            if pending[id]?.isEmpty == true { pending[id] = nil }
+            return kept
+        }
     }
 }

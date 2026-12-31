@@ -38,6 +38,9 @@ struct DayStrip: View {
     /// `content`: `ImageRenderer` ignores scroll position, so a golden of the
     /// pager is a golden of two half-pages side by side.
     var scrolls = true
+    /// 0094 — opens the day in the Overview, where an hour past the plot's
+    /// eight dots can be read in full. Nil leaves the plot a picture.
+    var onOpenDay: ((Date) -> Void)?
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.calendar) private var calendar
@@ -146,11 +149,26 @@ struct DayStrip: View {
                     .contentTransition(.numericText())
             }
             .padding(.top, Tokens.Space.l)
-            DotPlot(hourly: content.hourly,
-                    when: DayPhrase.when(day, now: now, calendar: calendar))
+            plot(content.hourly, day: day)
                 .padding(.top, Tokens.Space.l)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// A `Button`, not a tap gesture: a scroll view already knows to let go of a
+    /// button when the touch turns into a swipe, and VoiceOver reads the plot's
+    /// own sentence as something it can open.
+    @ViewBuilder
+    private func plot(_ hourly: [Int], day: Date) -> some View {
+        let plot = DotPlot(hourly: hourly,
+                           when: DayPhrase.when(day, now: now, calendar: calendar))
+        if let onOpenDay {
+            Button { onOpenDay(day) } label: { plot.contentShape(Rectangle()) }
+                .buttonStyle(.pressable)
+                .accessibilityHint("Opens this day in the overview")
+        } else {
+            plot
+        }
     }
 
     /// The header slot (0073, revised on device). Two lines' worth of height,

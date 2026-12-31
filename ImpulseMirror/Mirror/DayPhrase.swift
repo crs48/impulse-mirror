@@ -31,14 +31,16 @@ enum DayPhrase {
         let start = calendar.startOfDay(for: day)
         let sameYear = calendar.component(.year, from: start)
                     == calendar.component(.year, from: calendar.startOfDay(for: now))
-        return sameYear ? start.formatted(.dateTime.month(.wide).day())
-                        : start.formatted(.dateTime.month(.wide).day().year())
+        let style = calendar.dateStyle.month(.wide).day()
+        return start.formatted(sameYear ? style : style.year())
     }
 
+    /// Rounded, because a day on which the clocks change is an hour off. Where
+    /// that hour is midnight's the day begins at 01:00, and the calendar counts
+    /// none from there to the next one: yesterday was still "Today" (0094).
     private static func daysBack(_ day: Date, now: Date, calendar: Calendar) -> Int {
-        calendar.dateComponents([.day],
-                                from: calendar.startOfDay(for: day),
-                                to: calendar.startOfDay(for: now)).day ?? 0
+        let distance = calendar.startOfDay(for: now).timeIntervalSince(calendar.startOfDay(for: day))
+        return Int((distance / 86_400).rounded())
     }
 
     /// The display line on a past day, standing where today's greeting stands
@@ -53,10 +55,16 @@ enum DayPhrase {
     /// sentence below it drops the day. Saying "Yesterday." and "…106 times
     /// yesterday" one line apart is the redundancy that killed the first cut.
     static func display(_ day: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        "\(title(day, now: now, calendar: calendar))."
+    }
+
+    /// The same name standing alone, without the full stop: "Today" ·
+    /// "Yesterday" · "August 15". What the Overview's stepper shows (0094).
+    static func title(_ day: Date, now: Date = .now, calendar: Calendar = .current) -> String {
         switch daysBack(day, now: now, calendar: calendar) {
-        case 0:  return "Today."
-        case 1:  return "Yesterday."
-        default: return "\(dayName(day, now: now, calendar: calendar))."
+        case 0:  return "Today"
+        case 1:  return "Yesterday"
+        default: return dayName(day, now: now, calendar: calendar)
         }
     }
 
@@ -69,16 +77,53 @@ enum DayPhrase {
     ///
     /// Past days take the past tense: "you haven't reached today" is a claim
     /// this evening can still falsify, and about last Tuesday it is wrong.
-    static func headline(count: Int, day: Date,
+    ///
+    /// `onlyApps` is false while a mirror the person named themself is on the
+    /// list (0094). The count includes it, and it may be a book.
+    static func headline(count: Int, day: Date, onlyApps: Bool = true,
                          now: Date = .now, calendar: Calendar = .current) -> String {
         let today = isToday(day, now: now, calendar: calendar)
         guard count > 0 else {
-            return today ? "You haven't reached for your apps today"
-                         : "You didn't reach for your apps"
+            let what = onlyApps ? "your apps" : "anything"
+            return today ? "You haven't reached for \(what) today"
+                         : "You didn't reach for \(what)"
         }
-        let times = count == 1 ? "once" : "\(count) times"
-        return today ? "You reached for your apps \(times) today"
-                     : "You reached for your apps \(times)"
+        let what = onlyApps ? "your apps" : "something"
+        return today ? "You reached for \(what) \(times(count)) today"
+                     : "You reached for \(what) \(times(count))"
+    }
+
+    /// "once" / "12 times", so a sentence never reads "1 times".
+    ///
+    /// `name` is what the count comes straight after. When that ends in a number
+    /// the two run together, "GTA 6 2 times", so the count is written in words:
+    /// "GTA 6 twice" (0094).
+    static func times(_ count: Int, after name: String = "", calendar: Calendar = .current) -> String {
+        if count == 1 { return "once" }
+        guard name.last?.isNumber == true else { return "\(count.formatted(calendar.numberStyle)) times" }
+        return count == 2 ? "twice" : "\(inWords.string(for: count) ?? "\(count)") times"
+    }
+
+    /// English, like the sentences it goes into.
+    private static let inWords: NumberFormatter = {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "en")
+        formatter.numberStyle = .spellOut
+        return formatter
+    }()
+
+    /// "between 9 PM and 12 AM": the three hours from `start`, as a mirror and the
+    /// Overview both say them (0094).
+    static func peakWindow(from start: Int, calendar: Calendar = .current) -> String {
+        "between \(hour(start, calendar: calendar)) and \(hour(start + 3, calendar: calendar))"
+    }
+
+    /// An hour of the day on the reader's own clock: "9 PM", or "21". Read off a
+    /// date with no clock change in it, so 6 AM is not called 7 AM on the one
+    /// morning a year that skipped an hour.
+    static func hour(_ hour: Int, calendar: Calendar = .current) -> String {
+        let date = calendar.date(from: DateComponents(year: 2001, month: 1, day: 1, hour: hour % 24))
+        return (date ?? .distantPast).formatted(calendar.dateStyle.hour())
     }
 
     /// A tracked app's count in the home's rows. Only today wears the word:
@@ -91,5 +136,19 @@ enum DayPhrase {
 
     static func isToday(_ day: Date, now: Date = .now, calendar: Calendar = .current) -> Bool {
         calendar.isDate(day, inSameDayAs: now)
+    }
+}
+
+extension Calendar {
+    /// A date format that speaks this calendar's own zone and language (0094).
+    /// `.dateTime` reads the device's instead, so a phrase asked about an
+    /// injected calendar could name the day before.
+    var dateStyle: Date.FormatStyle {
+        Date.FormatStyle(locale: locale ?? .autoupdatingCurrent, calendar: self, timeZone: timeZone)
+    }
+
+    /// And a count, grouped the way this calendar's language does it.
+    var numberStyle: IntegerFormatStyle<Int> {
+        .number.locale(locale ?? .autoupdatingCurrent)
     }
 }

@@ -45,7 +45,7 @@ struct ReflectAfterClosingIntent: AppIntent {
 
     static var parameterSummary: some ParameterSummary {
         When(\.$target, .hasNoValue) {
-            Summary("Reflect in Impulse Mirror after closing \(\.$target). Select the same app as this automation's trigger.")
+            Summary("Reflect in Impulse Mirror after closing \(\.$target). Choose the app or the name you gave its mirror.")
         } otherwise: {
             Summary("Reflect in Impulse Mirror after closing \(\.$target).")
         }

@@ -7,18 +7,18 @@ const items = [
   },
   {
     q: "Where does my data go?",
-    a: "Your reflections stay on your iPhone unless you choose to share them. No account is needed. Impulse Mirror never sends your notes to an AI service. Voice notes are transcribed on your device and the audio is deleted afterwards.",
+    a: "Your reflections stay on your iPhone unless you choose to share them. No account is needed. Impulse Mirror sends nothing to an AI service on its own: your notes go to one only when you tap Ask an AI About It and pick the app, or give it the copied text or the file yourself. Voice notes are transcribed on your device and the audio is deleted afterwards.",
   },
   {
     // Describes the streams privacy.md documents rather than denying them. The
     // TelemetryDeck app id ships blank today, so nothing is actually sent; if
     // that changes, this answer is already correct. See privacy.md.
     q: "Do you track me or use analytics?",
-    a: "No advertising identifiers, and no profile of you. You can opt into sharing two kinds of diagnostics: anonymous crash reports, and counts of named events like finishing onboarding. Neither can contain anything you wrote or said, and each has its own switch in Settings.",
+    a: "No advertising identifiers, and no profile of you. The app can send us two kinds of diagnostics: anonymous crash reports, and counts of named events like finishing onboarding. Both are on unless you switch them off in Settings, and neither can contain anything you wrote or said.",
   },
   {
     q: "How does it pop up before I open an app?",
-    a: "A personal automation in Apple's Shortcuts app opens Impulse Mirror the moment you open one of your apps. Setup takes about a minute.",
+    a: "A personal automation in Apple's Shortcuts app calls Impulse Mirror the moment you open one of your apps. Setup takes about a minute, and you choose how often it comes up.",
   },
   {
     q: "Is it trying to make me use my phone less?",

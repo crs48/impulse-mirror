@@ -9,7 +9,6 @@ struct MirrorView: View {
 
     @Environment(\.modelContext) private var ctx
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.dismiss) private var dismiss
     @Query private var allReaches: [Reach]
     @State private var unlocked = false
 
@@ -32,8 +31,13 @@ struct MirrorView: View {
     /// Drives the push to this app's journal. State, not a `NavigationLink`, so
     /// the destination outlives the button that opened it (see the words card).
     @State private var showingJournal = false
+    /// The push into the Overview, on this app alone (0094). State for the same
+    /// reason the journal's is.
+    @State private var showingOverview = false
     /// The reconnect banner's push into the connect guide (0087 review).
     @State private var showingSetupGuide = false
+    /// 0094 — the walk that connects a mirror of the person's own to an app.
+    @State private var connecting = false
 
     /// Non-nil while THIS app is paused. Deliberately not the global pause: the
     /// home banner speaks for that scope, and a mirror claiming to be paused
@@ -144,24 +148,29 @@ struct MirrorView: View {
         // without one, because a young history produces the same shape.
         let (now, before, hasFullPriorWeek) =
             MirrorStats.weekOverWeek(reaches, observed: target.fullyObserved)
-        let app = target.displayName
-        guard hasFullPriorWeek, before > 0 else {
-            // Too little history to compare: the count stands alone, no
-            // apology about what the app can't say yet.
-            return "You tried to open \(app) \(times(now)) this week."
-        }
-        let delta = now - before
-        guard delta != 0 else {
-            return "You tried to open \(app) \(times(now)) this week, the same as the week before."
-        }
-        let pct = Int((Double(abs(delta)) / Double(before) * 100).rounded())
-        let direction = delta < 0 ? "down" : "up"
-        return "You tried to open \(app) \(times(now)) this week, \(direction) \(pct)% from \(before) the week before."
+        return Self.trendNote(app: target.displayName, isCustom: target.isCustom,
+                              now: now, before: hasFullPriorWeek ? before : 0)
     }
 
-    /// "once" / "12 times" — so a sentence never reads "1 times".
-    private func times(_ count: Int) -> String {
-        count == 1 ? "once" : "\(count) times"
+    /// "The last 7 days" and never "this week" (0094). These are the seven days
+    /// ending today, and the row under this caption opens the Overview, whose
+    /// "This week" starts where the calendar's does. The two are the same days
+    /// only on the last day of a week, and saying "this week" for both put two
+    /// numbers on one phrase, a tap apart.
+    ///
+    /// - Parameter isCustom: a mirror somebody named themself. You do not open a
+    ///   book, or the TV.
+    /// - Parameter before: the seven days before those, or 0 when there is too
+    ///   little history to compare: then the count stands alone, with no apology
+    ///   about what the app can't say yet.
+    static func trendNote(app: String, isCustom: Bool = false, now: Int, before: Int) -> String {
+        let act = isCustom ? "You reached for" : "You tried to open"
+        let count = "\(act) \(app) \(DayPhrase.times(now, after: app)) in the last 7 days"
+        guard before > 0 else { return "\(count)." }
+        let delta = now - before
+        guard delta != 0 else { return "\(count), the same as in the 7 days before." }
+        let pct = Int((Double(abs(delta)) / Double(before) * 100).rounded())
+        return "\(count), \(delta < 0 ? "down" : "up") \(pct)% from \(before) in the 7 days before."
     }
 
     /// The one thing the style row cannot say for itself (0090): a mirror set
@@ -171,7 +180,8 @@ struct MirrorView: View {
     /// rewritten — granting permission again restores the question — so this
     /// is the only place that difference is visible.
     private var styleNote: String? {
-        guard target.mirrorStyle.isMuted(notificationsAllowed: notificationAccess.allowed)
+        guard !byHandOnly,
+              target.mirrorStyle.isMuted(notificationsAllowed: notificationAccess.allowed)
         else { return nil }
         return "Notifications are off, so this one is just counting."
     }
@@ -195,8 +205,7 @@ struct MirrorView: View {
     /// insight the chart exists for: the stretch of the day worth interrupting.
     private var peakWindowNote: String? {
         guard let start = MirrorStats.peakWindowStart(byHour.map(\.count)) else { return nil }
-        return "You reach for \(target.displayName) most often between \(hourLabel(start)) "
-             + "and \(hourLabel((start + 3) % 24))."
+        return "You reach for \(target.displayName) most often \(DayPhrase.peakWindow(from: start))."
     }
 
     // MARK: your words
@@ -224,38 +233,16 @@ struct MirrorView: View {
             .prefix(3))
     }
 
-    /// One quote row, shared by the reach-words and close-words cards (0087
-    /// review): two hand-copied row bodies had already shipped, and a styling
-    /// change landing in one would put two different quote treatments on the
-    /// same screen.
-    @ViewBuilder
+    /// One quote, shared by the reach-words and close-words cards.
     private func quoteRow(_ reach: Reach) -> some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            Text("\u{201C}\(reach.reflection ?? "")\u{201D}")
-                .font(.amBody)
-                .foregroundStyle(Tokens.textPrimary)
-                .lineLimit(3)
-            Text(reach.at.formatted(.relative(presentation: .named)))
-                .font(.amCaption)
-                .foregroundStyle(Tokens.textSecondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Tokens.Space.m)
-        .padding(.vertical, 12)
+        QuoteRow(words: reach.reflection ?? "",
+                 caption: reach.at.formatted(.relative(presentation: .named)))
     }
 
     /// The one way into the journal (0066). Rendered in the reach-words card
     /// when it exists, else in the close-words card.
     private var journalDoor: some View {
-        Button { showingJournal = true } label: {
-            Text("See all entries for \(target.displayName)")
-                .font(.amBody)
-                .foregroundStyle(Color.accentColor)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Tokens.Space.m)
-                .padding(.vertical, 12)
-        }
-        .buttonStyle(.plain)
+        CardDoor("See all entries for \(target.displayName)") { showingJournal = true }
     }
 
     // MARK: removal (0076)
@@ -285,9 +272,10 @@ struct MirrorView: View {
     /// has already sent them off-device. Until reporting settles what it keeps,
     /// "delete" would mean less than it says.
     ///
-    /// Dismiss AFTER the save. `mirrorDestination` falls back to a manual fetch,
-    /// so this screen survives the row leaving the home's tracked-only `@Query`
-    /// and nothing pops on its own.
+    /// The page closes because `body` sees the mirror go, which is after the
+    /// save. Nothing else would do it: `mirrorDestination` falls back to a manual
+    /// fetch, so this screen survives the row leaving the home's tracked-only
+    /// `@Query`.
     private func remove() {
         target.isTracked = false
         // 0077 — close the observation window. Without this the days after a
@@ -296,7 +284,6 @@ struct MirrorView: View {
         target.endObserving()
         Target.pruneResidue(for: target.id)
         ctx.saveRecordingFailure()
-        dismiss()
     }
 
     /// The re-added mirror's door back to the connect guide and its test.
@@ -332,14 +319,6 @@ struct MirrorView: View {
         }
     }
 
-    /// Locale-aware hour label ("9 PM" or "21", depending on the user's clock).
-    private func hourLabel(_ hour: Int) -> String {
-        let cal = Calendar.current
-        let base = cal.startOfDay(for: Date())
-        let date = cal.date(byAdding: .hour, value: hour, to: base) ?? base
-        return date.formatted(.dateTime.hour())
-    }
-
     // MARK: body
 
     /// No reaches recorded AND the automation has never fired: the mirror
@@ -348,10 +327,15 @@ struct MirrorView: View {
     /// first firing settles it, this screen IS the setup guide. The moment a
     /// reach lands, the `@Query` re-renders and the report takes over — and a
     /// fired-but-quiet mirror gets the ordinary empty report, which is then
-    /// telling the truth.
+    /// telling the truth. A mirror the person named themself never lands here:
+    /// it has nothing to set up (`AutomationVerification.setupPending(for:)`).
     private var needsSetup: Bool {
-        allReaches.isEmpty && AutomationVerification.setupPending(targetId: target.id)
+        allReaches.isEmpty && AutomationVerification.setupPending(for: target)
     }
+
+    /// Nothing but a tap starts this one (0094), so there is no style to show
+    /// and no asking to pause.
+    private var byHandOnly: Bool { AutomationVerification.isByHandOnly(target) }
 
     var body: some View {
         Group {
@@ -378,8 +362,20 @@ struct MirrorView: View {
                 remove()
             }
         } content: {
-            RemoveMirrorSheet(app: target.displayName, hasHistory: hasHistory) {
+            RemoveMirrorSheet(target: target, hasHistory: hasHistory) {
                 pendingRemoval = true
+            }
+        }
+        // 0094 — on `body` for the same reason: from the setup state there is
+        // no `content` to hear it.
+        .dismissed(when: !target.isTracked)
+        // 0094 — on `body` too. The automation firing for the first time takes
+        // away the row that opened this, and the app lock takes the whole page,
+        // and neither may close a walk somebody is halfway through.
+        .compatFullScreenCover(isPresented: $connecting) {
+            NavigationStack {
+                AddMirrorFlow(target: target, asksStyle: true,
+                              onClose: { connecting = false })
             }
         }
         // The lock screen sits on the same paper as the content it guards.
@@ -404,10 +400,10 @@ struct MirrorView: View {
         // swept sheet still reads as presented and re-asserts itself after
         // the reflection. A manual reflection keeps its view of the screen.
         .onChange(of: reflectionRouter.pending) { _, pending in
-            guard pending != nil,
-                  pending?.surface != Surface.manual.rawValue else { return }
+            guard let pending, !pending.startsInApp else { return }
             confirmingRemoval = false
             showPauseSheet = false
+            connecting = false
         }
         // Seed this app's pause: reachable without the home having done it.
         .task { pause.refresh(appIds: [target.id]) }
@@ -425,7 +421,7 @@ struct MirrorView: View {
             Text("This mirror is locked. Unlock with \(BiometricLock.uiName) to view it.")
         } actions: {
             Button("Unlock") {
-                Task { unlocked = await BiometricLock.authenticate(reason: "View your \(target.displayName) mirror") }
+                Task { unlocked = await BiometricLock.authenticate(reason: "View your \(MirrorName.afterArticle(target.displayName)) mirror") }
             }
             .buttonStyle(.borderedProminent)
         }
@@ -467,7 +463,7 @@ struct MirrorView: View {
                 // the report is real, the connection is unproven, and before
                 // this the only road back to the guide was remove-and-re-add.
                 // One quiet door; the report stays the screen.
-                if AutomationVerification.setupPending(targetId: target.id) {
+                if AutomationVerification.setupPending(for: target) {
                     reconnectBanner
                         .padding(.top, Tokens.Space.s)
                 }
@@ -485,6 +481,17 @@ struct MirrorView: View {
                         .padding(.top, Tokens.Space.l)
                 }
 
+                // 0094 — the act this page is for, on a mirror that may have no
+                // other way to hear about it. High up, where "Write a
+                // Reflection" is not, because it is tapped on the way to
+                // something. It counts and that one does not.
+                if target.isCustom {
+                    PrimaryAction(CustomMirrorCopy.reachAction) {
+                        ByHandReach.begin(targetId: target.id)
+                    }
+                    .padding(.top, Tokens.Space.l)
+                }
+
                 if !reaches.isEmpty {
                     // The same anchor treatment as the sections below, so the
                     // page reads how often / when / why in one voice. "Each
@@ -495,7 +502,7 @@ struct MirrorView: View {
                     Card {
                         VStack(alignment: .leading, spacing: Tokens.Space.s) {
                             // The two compared weeks are shaded differently, so the
-                            // caption's claim ("this week vs the week before") is
+                            // caption's claim ("the last 7 days vs the 7 before") is
                             // visible in the bars rather than being an assertion the
                             // eye can't check.
                             Chart(dailyReaches(lastDays: 14).filter(\.observed)) { point in
@@ -530,6 +537,11 @@ struct MirrorView: View {
                             }
                         }
                         .padding(Tokens.Space.m)
+
+                        // 0094 — these bars are the last fortnight and this
+                        // screen cannot go back; the Overview can.
+                        CardDivider()
+                        CardDoor("See earlier weeks and months") { showingOverview = true }
                     }
                     .padding(.top, 12)
 
@@ -551,7 +563,7 @@ struct MirrorView: View {
                                 AxisMarks(values: [0, 6, 12, 18]) { value in
                                     AxisGridLine()
                                     AxisValueLabel {
-                                        if let hour = value.as(Int.self) { Text(hourLabel(hour)) }
+                                        if let hour = value.as(Int.self) { Text(DayPhrase.hour(hour)) }
                                     }
                                 }
                             }
@@ -635,8 +647,13 @@ struct MirrorView: View {
                 // under a section label reads as that section's button.
                 SectionLabel("This mirror", tone: .strong)
                     .padding(.top, Tokens.Space.xl)
-                Card { MirrorStyleRow(target: target) }
-                    .padding(.top, 12)
+                Card {
+                    if !byHandOnly { MirrorStyleRow(target: target) }
+                    if target.isCustom {
+                        CustomMirrorRows(target: target) { connecting = true }
+                    }
+                }
+                .padding(.top, 12)
                 if let note = styleNote {
                     Text(note)
                         .font(.amCaption)
@@ -645,6 +662,7 @@ struct MirrorView: View {
                         .padding(.horizontal, Tokens.Space.xs)
                         .padding(.top, Tokens.Space.s)
                 }
+                CooldownNote(target: target)   // 0094
 
                 // The two acts, together and last. Unconditional (0067,
                 // Ananta): an empty mirror is exactly where writing matters
@@ -670,10 +688,12 @@ struct MirrorView: View {
                 // everything the mirror has to say. Below the primary, never
                 // above it. The ActionStack rule (secondaries above the
                 // primary, so the capsule lands on identical pixels) is about
-                // action screens; this is a report with one capsule in it.
+                // action screens; this is a report that ends in one capsule.
                 DestructiveAction("Remove Mirror") { confirmingRemoval = true }
                     .padding(.top, Tokens.Space.m)
-                    .accessibilityHint("Stops asking before \(target.displayName) opens")
+                    .accessibilityHint(byHandOnly
+                        ? CustomMirrorCopy.removeHint(target.displayName)
+                        : "Stops asking before \(target.displayName) opens")
             }
             .padding(.horizontal, Tokens.gutter)
             .padding(.bottom, Tokens.Space.l)
@@ -688,6 +708,9 @@ struct MirrorView: View {
         .navigationDestination(isPresented: $showingJournal) {
             JournalsListView(target: target)
         }
+        .navigationDestination(isPresented: $showingOverview) {
+            OverviewView(OverviewPlace(filter: OverviewFilter(target.id)))
+        }
         .navigationDestination(isPresented: $showingSetupGuide) {
             ShortcutSetupGuide(target: target,
                                onDone: { showingSetupGuide = false },
@@ -699,7 +722,7 @@ struct MirrorView: View {
         .toolbar {
             // Pausing lives here only while this mirror is asking; once paused,
             // the banner above owns the state and the way out of it.
-            if pausedUntil == nil {
+            if pausedUntil == nil && !byHandOnly {
                 ToolbarItem(placement: .compatTopBarTrailing) {
                     Button { showPauseSheet = true } label: {
                         Image(systemName: "zzz")
@@ -716,6 +739,7 @@ struct MirrorView: View {
         guard reachesToday > 0 else {
             return "You haven't reached for \(target.displayName) today."
         }
-        return "You reached for \(target.displayName) \(times(reachesToday)) today."
+        let app = target.displayName
+        return "You reached for \(app) \(DayPhrase.times(reachesToday, after: app)) today."
     }
 }

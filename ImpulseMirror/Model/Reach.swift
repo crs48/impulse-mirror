@@ -8,16 +8,18 @@ import SwiftData
 ///
 /// The firing shapes map onto this cleanly:
 ///
-/// - **interception** — we interposed the reflection screen (`intercepted == true`). A
-///   reach the instant it shows, whether or not the user writes anything.
+/// - **asked** — the question was shown, on screen or as a notification
+///   (`intercepted == true`). A reach the instant it shows, whether or not the user
+///   writes anything.
 /// - **cooldown** — the app opened inside the window a prior reach left; the same
 ///   reach, nothing new recorded.
-/// - **paused** — the app slid open while paused, no screen
-///   (`intercepted == false`): still a reach. Either scope does this — the
-///   whole mirror (0035) or just this app (0067) — because pause silences the
-///   interception interface, never the tracking.
+/// - **not asked** — the app opened without a question (`intercepted == false`):
+///   still a reach. The mirror was paused, all of it (0035) or just this app (0067),
+///   it only counts (0090), or its screen had opened a short time before and this
+///   device sends no notifications (0094). Each silences the question, never the
+///   tracking.
 ///
-/// `surface` records how it was triggered ("appIntent", "safariExt", "manual", …).
+/// `surface` records how it was triggered ("appIntent", "byHand", "manual", …).
 /// Reflection text — the user's own words, the *reason* — lives here and nowhere
 /// else (0045). What we keep is exactly what we care about: reaches, reasons, times.
 @Model
@@ -29,14 +31,12 @@ final class Reach {
     var webTarget: WebTarget?
     var at: Date = Date()
     var surface: String = Surface.appIntent.rawValue   // "appIntent" | "safariExt" | …
-    /// Did the reflection screen appear (true), or did the app slide open
-    /// silently while paused (false)? The only record of the paused /
-    /// slid-through distinction. Dormant from 0054 until 0067 gave it its first
-    /// reader — the mirror's "N of these slid by while reflections were paused"
-    /// caption, which is what keeps a paused stretch from reading as a
-    /// reflected one.
+    /// Whether the question was shown at this reach, on screen or as a
+    /// notification. It does NOT mean blocked, and nothing records whether they
+    /// went on. The export says `question` and `asked` instead, because this name
+    /// was read as "they did not open the app" (0094).
     var intercepted: Bool = true
-    /// The user's words (free-form); nil = skipped / not intercepted.
+    /// The user's words (free-form); nil = skipped / not asked.
     ///
     /// **The one field marked for cloud encryption** (0065, SchemaV3). It
     /// changes nothing locally — the option governs only how the value would
@@ -81,14 +81,18 @@ enum Surface: String, CaseIterable {
     /// journaling, not a reach for the app — never counted (0054). The
     /// counting rule lives in `MirrorStats.reaches`.
     case manual
+    /// "I'm reaching for it", tapped on a mirror the person named themself
+    /// (0094). A reach like any other, so it counts; `manual` beside it is
+    /// journaling and does not.
+    case byHand
     /// The "Reflect After Closing" notification (0087): a session note, not a
     /// reach. The session's reach was already recorded at the open, so this
     /// row exists to carry the user's words about time already spent, and it
     /// never counts (`MirrorStats.reaches`, same category as `manual`).
     /// Rows are minted by an inline reply or by the tapped-through screen
     /// appearing — so a tapped-then-abandoned question
-    /// leaves a wordless row, the same residue a skipped intercept leaves,
-    /// invisible to every count, journal, and export filter.
+    /// leaves a wordless row, the same residue a skipped intercept leaves, in
+    /// no count and no journal. The export lists it under `otherNotes`.
     case closeIntent
     // 0072 — `onboardingDemo` lived here until the first-run rebuild. It was
     // the old walkthrough's fake intercept, and `QuickReflectionView.isDemo`
@@ -138,18 +142,25 @@ enum InputMethod: String, CaseIterable {
 }
 
 extension Surface {
-    /// The analysis axis (0087): was this an open-side event, a close-side
-    /// one, or self-started journaling? Lives beside the vocabulary it
-    /// classifies so the export and any future reader (a session view, the
-    /// digest) share one mapping rather than re-deriving it.
-    var eventClass: String {
+    /// Did a tap inside Impulse Mirror start this reflection (0094)? Everything
+    /// else arrives from outside (an automation, a link, a notification), and
+    /// the screens underneath stand down for it. One answer, because four
+    /// places asked it and each spelled out `manual` alone.
+    var startsInApp: Bool {
         switch self {
-        case .appIntent, .deepLink, .safariExt, .macAppOpen: return "open"
-        case .closeIntent:                                   return "close"
-        case .manual:                                        return "journal"
-        case .preview, .demoSeed:                            return "open" // never exported
+        case .manual, .byHand:
+            return true
+        case .appIntent, .safariExt, .deepLink, .macAppOpen, .closeIntent,
+             .preview, .demoSeed:
+            return false
         }
     }
+}
+
+extension PendingReflection {
+    /// False for a string that is not a `Surface`: the incomplete-setup screen
+    /// has one of its own, and it too is an arrival from outside.
+    var startsInApp: Bool { Surface(rawValue: surface)?.startsInApp ?? false }
 }
 
 extension Reach {

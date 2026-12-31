@@ -49,6 +49,22 @@ enum AutomationVerification {
         #endif
     }
 
+    /// The same question about a whole mirror (0094), and the one a screen
+    /// should ask. A mirror the person named themself is finished the moment
+    /// it has a name: it may be a book. So nothing about it is ever pending,
+    /// and no glyph, guide or banner may say so.
+    static func setupPending(for target: Target) -> Bool {
+        !target.isCustom && setupPending(targetId: target.id)
+    }
+
+    /// Is tapping it the only way this mirror ever asks (0094)? True for one
+    /// the person named themself, until an automation has fired for it. Those
+    /// have no style to show, nothing to pause and nothing to reconnect; what
+    /// they can be offered, once and quietly, is an app to connect to.
+    static func isByHandOnly(_ target: Target) -> Bool {
+        target.isCustom && !hasFired(targetId: target.id)
+    }
+
     /// Housekeeping for an untracked target (0054): untracking removes the app's
     /// generated action, so a re-track legitimately starts back at "Test" — and
     /// the id doesn't sit in UserDefaults forever. That promise covers

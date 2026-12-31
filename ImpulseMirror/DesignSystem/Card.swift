@@ -37,3 +37,29 @@ struct CardDivider: View {
             .padding(.leading, inset)
     }
 }
+
+/// A card's last row when it leads somewhere: "See all entries for Reddit".
+/// Accent ink, because it sits under rows of plain text and nothing else about
+/// it says it can be tapped.
+struct CardDoor: View {
+    let title: String
+    let action: () -> Void
+
+    init(_ title: String, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.amBody)
+                .foregroundStyle(Color.accentColor)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Tokens.Space.m)
+                .padding(.vertical, 12)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}

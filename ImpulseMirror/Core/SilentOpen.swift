@@ -8,10 +8,11 @@ import SwiftData
 ///   reach; nothing new to record ("did it open" is not a metric we track — 0054).
 /// - **`.paused`** — the app opened while globally paused, no interception: a new
 ///   `Reach` with `intercepted == false`.
-/// - **`.countingOnly` (0090)** — the mirror's style is Silent, or it is
-///   Minimal on a device that has not allowed notifications. Same row as a
-///   paused fire: a reach with no surface. What differs is upstream, in the
-///   gate, where this branch arms the cooldown and the paused one does not.
+/// - **`.countingOnly` (0090)** — the mirror's style is Silent, or this device
+///   has not allowed notifications and the mirror is Minimal or a Standard one
+///   inside its screen cooldown (0094). Same row as a paused fire: a reach
+///   with no surface. What differs is upstream, in the gate, where this branch
+///   arms the 20-second cooldown and the paused one does not.
 enum SilentOpen {
     @MainActor
     static func record(_ reason: InterceptionGate.Reason, targetId: UUID, surface: String) {

@@ -19,8 +19,7 @@ import {
 } from "@/core/digest.ts";
 import { archetypeFor, dominantHour, manifestFor } from "@/core/composer.ts";
 import { ANSWER_STYLES, DEFAULT_SPEC, generateDataset, HOUR_SHAPES } from "@/core/generate.ts";
-import type { ReflectionsExport } from "@/core/schemas.ts";
-import { exportRows, ReflectionsExportSchema, WeeklyDigestSchema } from "@/core/schemas.ts";
+import { rowsFromExport, ReflectionsExportSchema, WeeklyDigestSchema } from "@/core/schemas.ts";
 import {
   Button, Checkbox, Dialog, Input, Muted, NumberInput, Select, TabPanel, Tabs, Textarea,
 } from "@/components/ui/primitives.tsx";
@@ -448,12 +447,12 @@ function ImportTab({
   return (
     <>
       <Muted className="mb-2">
-        Paste the app's export (<code>schemaVersion 7</code>) or a fixture JSON.
+        Paste the app's export (any <code>schemaVersion</code>) or a fixture JSON.
         An export is sliced to one week; the preceding week becomes the prior
         counts, so the comparisons are real.
       </Muted>
       <Textarea rows={10} aria-label="Import JSON" value={text}
-        placeholder='{"schemaVersion": 7, "reaches": [...] }'
+        placeholder='{"schemaVersion": 9, "reaches": [...] }'
         onChange={(e) => setText(e.target.value)} />
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-xs text-ink-dim">
@@ -465,49 +464,6 @@ function ImportTab({
       <Muted className="mt-1.5">{status}</Muted>
     </>
   );
-}
-
-/**
- * The app's own export, sliced to a week. Rows outside the window become the
- * prior counts, which is the only honest way to produce comparison strings for
- * a real week: they are counted, not assumed.
- */
-function rowsFromExport(
-  payload: ReflectionsExport,
-  weekEnding: string,
-): { rows: ReachRow[]; priorCounts: Record<string, number> } {
-  const end = new Date(`${weekEnding}T23:59:59`);
-  const start = new Date(end.getTime() - 7 * 86_400_000);
-  const priorStart = new Date(end.getTime() - 14 * 86_400_000);
-  const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-  const rows: ReachRow[] = [];
-  const priorCounts: Record<string, number> = {};
-  for (const entry of exportRows(payload)) {
-    // Not every exported row is a reach: schema 7 carries journaling and
-    // after-closing session notes too, and both are second rows about an open
-    // the log already counted. `counted` is the app's own boundary. Absent
-    // means a schema 6 or older file, where only worded reaches were exported.
-    if (entry.counted === false) continue;
-    const at = new Date(entry.timestamp);
-    if (Number.isNaN(at.getTime())) continue;
-    if (at > end || at < priorStart) continue;
-    if (at < start) {
-      priorCounts[entry.app] = (priorCounts[entry.app] ?? 0) + 1;
-      continue;
-    }
-    // A wordless row is KEPT, as `words: ""` — which is what that field has
-    // always meant here ("most of a real week"). Schema 7 is the first export
-    // that can actually supply them; before it the lab had to generate them.
-    rows.push({
-      day: WEEKDAYS[at.getDay()] ?? "Mon",
-      hour: at.getHours(),
-      minute: at.getMinutes(),
-      app: entry.app,
-      words: entry.text ?? "",
-    });
-  }
-  return { rows, priorCounts };
 }
 
 function DerivedPanel({

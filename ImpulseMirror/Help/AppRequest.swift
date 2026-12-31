@@ -2,10 +2,10 @@ import Foundation
 
 /// "Request an app" (0065) — the pressure valve on the catalog ceiling.
 ///
-/// 0059 closed the custom-app door and left the ceiling deliberately silent.
-/// This reverses that, at Ananta's instruction, in the smallest form that
-/// works: a button under a search that found nothing you meant, which opens a
-/// **prefilled email**.
+/// A button under a search that found nothing you meant, which opens a
+/// **prefilled email**. Since 0094 the person can also name a mirror for the app
+/// themself, right beside this. Asking is still worth offering, because only an
+/// app the catalog knows can be opened again afterwards.
 ///
 /// **The app transmits nothing.** Like [`BugReport`](BugReport.swift), this
 /// composes a `mailto:` and hands it to the user's own mail client; they read

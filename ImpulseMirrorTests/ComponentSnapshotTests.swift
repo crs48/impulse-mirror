@@ -1,5 +1,6 @@
 import XCTest
 import SwiftUI
+import SwiftData
 @testable import ImpulseMirror
 
 #if canImport(UIKit)
@@ -96,6 +97,90 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
+    /// The rows of the Overview and of the home at the largest size (0094). The
+    /// name took the whole width, and 96 reaches were drawn as "9"; and beside the
+    /// mark for a mirror that needs setting up, "YouTube" was broken into four.
+    func testACountIsNeverCut() throws {
+        try snapshot("card-app-rows-counts-a11y", width: 375, type: .accessibility5) {
+            Card {
+                AppRow(name: "YouTube", detail: "96", accessory: .none)
+                CardDivider(inset: Tokens.rowDividerInset)
+                AppRow(name: "Instagram", detail: "208 today")
+                CardDivider(inset: Tokens.rowDividerInset)
+                AppRow(name: "YouTube", detailSymbol: "exclamationmark.circle")
+            }
+            .padding(Tokens.gutter)
+        }
+    }
+
+    /// The Overview's week (0094), as usual and where it has the least room: the
+    /// narrowest phone, inside its card, with large text. The days go by name in
+    /// the first and by initial in the second, where the names ran into each
+    /// other. And of three days that tie for the busiest, the latest wears the
+    /// number.
+    func testOverviewChart() throws {
+        let schema = Schema(versionedSchema: SchemaV6.self)
+        let ctx = ModelContext(try ModelContainer(for: schema, configurations: [
+            ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)]))
+        var cal = Calendar(identifier: .gregorian)
+        cal.locale = Locale(identifier: "en_US")
+        let monday = cal.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 9))!
+        let reddit = Target(displayName: "Reddit", urlScheme: "reddit")
+        ctx.insert(reddit)
+        reddit.beginObserving(at: monday.addingTimeInterval(-90 * 86_400), in: ctx)
+        /// As many reaches as the numbers say, one step apart from `start`.
+        func page(_ period: OverviewPeriod, _ counts: [Int], from start: Date, every days: Int) -> OverviewPage {
+            let reaches = counts.enumerated().flatMap { step, count in
+                (0..<count).map { _ in
+                    Reach(target: reddit, at: start.addingTimeInterval(Double(step * days) * 86_400),
+                          surface: Surface.appIntent.rawValue, intercepted: true)
+                }
+            }
+            for reach in reaches { ctx.insert(reach) }
+            return OverviewPage(period: period, apps: [reddit], reaches: [reddit.id: reaches],
+                                now: monday.addingTimeInterval(20 * 86_400))
+        }
+        func card(_ page: OverviewPage) -> some View {
+            Card { OverviewChart(bars: page.bars, axis: page.period).padding(Tokens.Space.m) }
+                .padding(Tokens.gutter)
+        }
+
+        let week = card(page(OverviewPeriod(.week, containing: monday, calendar: cal), [1, 3, 2, 3, 3, 0],
+                             from: monday, every: 1))
+        try snapshot("overview-chart", width: 390) { week }
+        try snapshot("overview-chart-small-phone", width: 320, type: .xxxLarge) { week }
+
+        // Chosen dates, from one Wednesday to another. A bar is a week, and the
+        // first and the last are faint because the dates cut them short.
+        let october = cal.date(from: DateComponents(year: 2026, month: 10, day: 14, hour: 9))!
+        let weeks = OverviewPeriod(october...monday.addingTimeInterval(2 * 86_400), calendar: cal)
+        let chosen = card(page(weeks, [5, 9, 12, 7, 0, 14, 10, 11, 4], from: october, every: 7))
+        try snapshot("overview-chart-weeks", width: 390) { chosen }
+    }
+
+    /// The number stays inside the chart over the first bar and over the last,
+    /// again where there is the least room. It ran into the counts beside the
+    /// one, and the other pushed it off the card.
+    func testTheNumberStaysInsideTheChart() throws {
+        var cal = Calendar(identifier: .gregorian)
+        cal.locale = Locale(identifier: "en_US")
+        let day = OverviewPeriod(.day, containing: cal.date(from: DateComponents(year: 2026, month: 12, day: 9))!,
+                                 calendar: cal)
+        func chart(busiest: Int) -> some View {
+            let bars = (0..<24).map { hour in
+                OverviewPage.Bar(slot: hour, count: hour == busiest ? 1_450 : 300 + 20 * hour, name: "")
+            }
+            return Card { OverviewChart(bars: bars, axis: day, height: 120).padding(Tokens.Space.m) }
+        }
+        try snapshot("overview-chart-edges", width: 320, type: .xxxLarge) {
+            VStack(spacing: Tokens.Space.m) {
+                chart(busiest: 0)
+                chart(busiest: 23)
+            }
+            .padding(Tokens.gutter)
+        }
+    }
+
     /// The refused note (0090), which shipped illegible: it sits on
     /// `Tokens.chip`, the sand that does NOT darken at night, so anything in
     /// `textPrimary` inverts to bone and disappears into it. A golden in both
@@ -103,26 +188,9 @@ final class ComponentSnapshotTests: XCTestCase {
     /// this one already got past a device build.
     func testRefusedNoteReadsOnSand() throws {
         try snapshot("refused-note", width: 390) {
-            VStack(alignment: .leading, spacing: Tokens.Space.m) {
-                Text("Notifications are off. Turn them on in Settings to use Minimal.")
-                    .font(.amBody)
-                    .foregroundStyle(Tokens.onChip)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Open Settings")
-                    .font(.amAction)
-                    .foregroundStyle(Tokens.onChip)
-                    .padding(.horizontal, Tokens.Space.l)
-                    .frame(height: Tokens.secondaryHeight)
-                    .overlay(Capsule().strokeBorder(Tokens.outlineOnChip,
-                                                    lineWidth: Tokens.outlineWidth))
-            }
-            .padding(Tokens.Space.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: Tokens.bannerRadius, style: .continuous)
-                    .fill(Tokens.chip)
-            )
-            .padding(Tokens.gutter)
+            SandNote(text: "Notifications are off. Turn them on in Settings to use Minimal.",
+                     action: "Open Settings") {}
+                .padding(Tokens.gutter)
         }
     }
 
@@ -185,7 +253,7 @@ final class ComponentSnapshotTests: XCTestCase {
     }
 
     /// The drawer at its widest question — five options over three rows, which
-    /// is what its fixed height is sized for. Golden because the flow layout
+    /// is what its least height is sized for. Golden because the flow layout
     /// is hand-rolled and a wrap that changes is a wrap nobody would notice.
     func testGuidedDrawer() throws {
         var answers = GuidedAnswers()
@@ -193,6 +261,45 @@ final class ComponentSnapshotTests: XCTestCase {
         return try snapshot("guided-drawer", width: 390, height: 360) {
             GuidedDrawer(appName: "Twitter", answers: answers,
                          onChoose: { _ in }, onBack: {}, onDismiss: {})
+        }
+    }
+
+    /// The question somebody tapped on its notification takes a second line,
+    /// and with a name of their own on a narrow phone a third (0094). There are
+    /// five whole chips under it either way.
+    func testGuidedDrawerFromTheNotification() throws {
+        try snapshot("guided-drawer-notification", width: 375, height: 380) {
+            GuidedDrawer(appName: "Instagram",
+                         answers: GuidedAnswers(script: GuidedScript.fromNotification),
+                         onChoose: { _ in }, onBack: {}, onDismiss: {})
+        }
+        try snapshot("guided-drawer-notification-narrow", width: 320, height: 380) {
+            GuidedDrawer(appName: "Grand Theft Auto on the PlayStation",
+                         answers: GuidedAnswers(script: GuidedScript.fromNotificationCustom),
+                         onChoose: { _ in }, onBack: {}, onDismiss: {})
+        }
+    }
+
+    /// A keyboard does not resize itself per key: whichever script it asks, the
+    /// drawer is as high at the last question as at the first (0094).
+    func testGuidedDrawerKeepsItsHeight() {
+        for script in [GuidedScript.standard, GuidedScript.standardCustom,
+                       GuidedScript.fromNotification, GuidedScript.fromNotificationCustom,
+                       GuidedScript.afterClosing] {
+            for type in [DynamicTypeSize.xSmall, .large, .accessibility1] {
+                var heights: [CGFloat] = []
+                var answers = GuidedAnswers(script: script)
+                while !answers.isComplete {
+                    let drawer = GuidedDrawer(appName: "Grand Theft Auto on the PlayStation",
+                                              answers: answers,
+                                              onChoose: { _ in }, onBack: {}, onDismiss: {})
+                        .dynamicTypeSize(type)
+                    heights.append(UIHostingController(rootView: drawer)
+                        .sizeThatFits(in: CGSize(width: 320, height: 2000)).height)
+                    answers.choose(0)
+                }
+                XCTAssertEqual(Set(heights).count, 1, "\(script[0].prompt) at \(type): \(heights)")
+            }
         }
     }
 
@@ -252,16 +359,26 @@ final class ComponentSnapshotTests: XCTestCase {
     }
 
     func testHomeNormal() throws {
-        try snapshot("home-normal", width: 390, height: 700) {
+        try snapshot("home-normal", width: 390, height: 730) {
             Self.home(headline: "You reached for your apps 23 times today").content
         }
+    }
+
+    /// 0094 — with a mirror the person named themself, which may be a book, the
+    /// home speaks of mirrors and of "something" instead of apps.
+    func testHomeWithAMirrorOfOnesOwn() throws {
+        var home = Self.home(headline: "You reached for something 23 times today",
+                             rows: [.init(id: Self.homeRows[0].id, name: "The Hobbit", count: "14 today")]
+                                 + Self.homeRows.dropFirst())
+        home.onlyApps = false
+        try snapshot("home-own-mirror", width: 390, height: 730) { home.content }
     }
 
     /// 0073 — the plot renders on a day with nothing in it rather than
     /// vanishing. Every page has to be the same height, and an empty field is
     /// the honest way to say the day was quiet.
     func testHomeQuietDay() throws {
-        try snapshot("home-quiet", width: 390, height: 700) {
+        try snapshot("home-quiet", width: 390, height: 730) {
             Self.home(greeting: "Good morning.",
                       headline: "You haven't reached for your apps today",
                       hourly: Array(repeating: 0, count: 24)).content
@@ -271,7 +388,7 @@ final class ComponentSnapshotTests: XCTestCase {
     /// 0073 — a past day: the date line goes, the display line names the day
     /// where the greeting stands on today, and the rows lose the word "today".
     func testHomeYesterday() throws {
-        try snapshot("home-yesterday", width: 390, height: 700) {
+        try snapshot("home-yesterday", width: 390, height: 730) {
             // No day in the sentence: "Yesterday." above it already said which.
             Self.home(day: Self.homeDays[Self.homeDays.count - 2],
                       headline: "You reached for your apps 106 times",
@@ -283,7 +400,7 @@ final class ComponentSnapshotTests: XCTestCase {
     /// 0073 — the emptiest page there is: a past day with nothing on it, which
     /// must still be exactly as tall as a busy one.
     func testHomePastEmptyDay() throws {
-        try snapshot("home-past-empty", width: 390, height: 700) {
+        try snapshot("home-past-empty", width: 390, height: 730) {
             Self.home(day: Self.homeDays[Self.homeDays.count - 6],
                       headline: "You didn't reach for your apps",
                       hourly: Array(repeating: 0, count: 24),
@@ -301,7 +418,7 @@ final class ComponentSnapshotTests: XCTestCase {
                                   digest: digest,
                                   review: .empty,
                                   viewedAt: nil)
-        return try snapshot("home-review", width: 390, height: 700) {
+        return try snapshot("home-review", width: 390, height: 820) {
             Self.home(headline: "You reached for your apps 23 times today",
                       review: stored).content
         }
@@ -316,11 +433,21 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
+    /// 0094 — the once-ever card about an app that opened with no question, on
+    /// a device with notifications off (two ways out of it) and on (one).
+    func testHomeWithTheCooldownCard() throws {
+        for (name, notifies) in [("home-cooldown", false), ("home-cooldown-notifies", true)] {
+            var home = Self.home(headline: "You reached for your apps 23 times today")
+            home.cooldownCard = CooldownCard(app: "Instagram", length: .oneHour, notifies: notifies)
+            try snapshot(name, width: 390, height: 700) { home.content }
+        }
+    }
+
     /// 0064 — one app paused, the rest still asking. The paused row trades its
     /// count for the single word "Paused" (0067); the still-counting promise
     /// moved to the pause sheet and the banner.
     func testHomeWithOneAppPaused() throws {
-        try snapshot("home-app-paused", width: 390, height: 700) {
+        try snapshot("home-app-paused", width: 390, height: 730) {
             Self.home(headline: "You reached for your apps 23 times today",
                       rows: Self.pausedAppRows).content
         }
@@ -332,7 +459,7 @@ final class ComponentSnapshotTests: XCTestCase {
     /// day's number for that app is unreachable from the home. The golden is
     /// the record of that call, which was a judgment rather than a fix.
     func testHomePastDayWithAnAppPaused() throws {
-        try snapshot("home-past-app-paused", width: 390, height: 700) {
+        try snapshot("home-past-app-paused", width: 390, height: 730) {
             Self.home(day: Self.homeDays[Self.homeDays.count - 2],
                       headline: "You reached for your apps 106 times",
                       hourly: Self.busyHistogram,
@@ -519,11 +646,22 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
-    /// The drawer's fixed height is the one number in this feature that can
-    /// swallow a chip, and the largest accessibility sizes are where it would.
-    /// `@ScaledMetric` grows the drawer with the type, and past the point where
-    /// even that is enough the chips scroll rather than clip — this golden is
-    /// what shows which of the two is happening.
+    /// The buttons keep their height at every size, so at the largest one their
+    /// titles shrink instead of being cut off (0094). The longest two that have no
+    /// app's name in them, and the one with a glyph.
+    func testActionStackAtTheLargestSize() throws {
+        try snapshot("action-stack-ax5", width: 390, type: .accessibility5) {
+            ActionStack {
+                SecondaryAction("Connect it to an app") {}
+                PrimaryAction("I'm Reaching for It") {}
+                PrimaryAction("Write a Reflection", systemImage: "square.and.pencil") {}
+            }
+        }
+    }
+
+    /// The drawer's height is what can swallow a chip, and large type is where
+    /// it would. `@ScaledMetric` grows it with the type, and it grows further
+    /// where its script needs more (0094).
     func testGuidedDrawerAtAccessibilityMedium() throws {
         var answers = GuidedAnswers()
         answers.choose(1)
@@ -534,10 +672,41 @@ final class ComponentSnapshotTests: XCTestCase {
         }
     }
 
+    /// No higher than the phone, a small one here, so Back and the question are
+    /// on it. The chips it has no room for are a scroll away (0094).
+    func testGuidedDrawerAtTheLargestSize() throws {
+        try snapshot("guided-drawer-notification-ax5", width: 375, height: 647,
+                     type: .accessibility5) {
+            GuidedDrawer(appName: "Instagram",
+                         answers: GuidedAnswers(script: GuidedScript.fromNotification),
+                         onChoose: { _ in }, onBack: {}, onDismiss: {})
+        }
+    }
+
     func testStatHeadlineAtAccessibilityMedium() throws {
         try snapshot("stat-headline-a11y", width: 390, type: .accessibility1) {
             StatHeadline("You've reached for Reddit 14 times today.")
                 .padding(Tokens.gutter)
+        }
+    }
+
+    /// 0094 — what the cooldown is made of, at large text. All three failures
+    /// this pins were seen: a length cut to "3 h…", a button that read "Turn on
+    /// notificatio…", and then one whose words spilled out of its outline.
+    func testTheCooldownsPiecesAtAccessibilityLarge() throws {
+        try snapshot("cooldown-a11y", width: 390, type: .accessibility2) {
+            VStack(spacing: Tokens.Space.m) {
+                CooldownCard(app: "Instagram", length: .oneHour, notifies: false, asked: true)
+                Card {
+                    SettingRow(title: CooldownPhrase.sameAsOthers,
+                               value: CooldownPhrase.label(.oneHour), accessory: .checkmark)
+                    CardDivider(inset: Tokens.Space.m)
+                    SettingRow(title: "YouTube", value: CooldownPhrase.label(.threeHours))
+                }
+                SandNote(text: CooldownPhrase.offer(asked: false),
+                         action: CooldownPhrase.offerAction(asked: false)) {}
+            }
+            .padding(Tokens.gutter)
         }
     }
 

@@ -11,10 +11,12 @@ import Foundation
 ///
 /// It is **not** a dialogue engine. 0024 designed a branching per-app tree
 /// with a DSL, a director, and a keyword router, and every line of it was
-/// deleted in the 0045 purge. There are two scripts here — `standard` for the
-/// intercept, `afterClosing` (0087) for the session question — and choosing
-/// between them is the caller's one-line decision (`QuickReflectionView`
-/// picks by its `mode`). Still values, still no engine.
+/// deleted in the 0045 purge. There are a few fixed scripts here — `standard`
+/// for the intercept, `fromNotification` (0094) for its question tapped on a
+/// notification, both again for a mirror that is no app, and `afterClosing`
+/// (0087) for the session question — and choosing between them is the
+/// caller's one-line decision (`QuickReflectionView` picks by how it was
+/// opened). Still values, still no engine.
 
 /// One answer chip.
 ///
@@ -51,7 +53,7 @@ enum GuidedScript {
     /// journal entry instead of being substituted.
     static let appToken = "\u{FFFC}"
 
-    /// The script. Three questions, in this order, for every app.
+    /// The intercept's script. Three questions, in this order, for every app.
     ///
     /// Copy rules that constrain what can go here, all of them load-bearing
     /// rather than stylistic:
@@ -66,9 +68,10 @@ enum GuidedScript {
     ///   reach log as a markdown table split on that exact separator and
     ///   `WeeklyDigest.loggedAnswers` splits it back; a clause carrying one
     ///   would corrupt the parse a week later in a file nobody is watching.
-    /// - **Short.** The drawer is a fixed height and the field above it is
-    ///   not scrolled during the flow, so a long clause pushes the sentence
-    ///   out of view at large Dynamic Type sizes.
+    /// - **Short.** The drawer is as high as the longest question makes it
+    ///   (0094) and the field above it is not scrolled during the flow, so a
+    ///   long clause pushes the sentence out of view at large Dynamic Type
+    ///   sizes.
     ///
     /// `GuidedReflectionTests` pins all four rather than trusting this
     /// comment.
@@ -78,23 +81,62 @@ enum GuidedScript {
     /// question is asked in the moment the intercept fires, before the app is
     /// open; the clause is read later, in the journal, when they did.
     static let standard: [GuidedQuestion] = [
-        GuidedQuestion(prompt: "Are you opening \(appToken) on purpose?", options: [
-            GuidedOption(label: "Yes", clause: "I opened \(appToken) on purpose."),
-            GuidedOption(label: "No", clause: "I opened \(appToken) without meaning to."),
-        ]),
-        GuidedQuestion(prompt: "Where are you up to right now?", options: [
+        purpose("Are you opening", "opened"),
+        reason("Where are you up to right now?"),
+        feeling,
+    ]
+
+    /// The same for a mirror somebody named themself (`Target.isCustom`): a
+    /// console, a book or the TV is reached for, not opened (0094).
+    static let standardCustom: [GuidedQuestion] = [
+        purpose("Are you reaching for", "reached for"),
+        reason("Where are you up to right now?"),
+        feeling,
+    ]
+
+    /// For whoever tapped the question on its notification (0094). It asks
+    /// that very question first, and then in the past tense: by the time the
+    /// notification is tapped, the app is open.
+    static let fromNotification: [GuidedQuestion] = [
+        reason(QuickReflectionCopy.prompt(app: appToken)),
+        purpose("Did you open", "opened"),
+        feeling,
+    ]
+
+    static let fromNotificationCustom: [GuidedQuestion] = [
+        reason(QuickReflectionCopy.prompt(app: appToken)),
+        purpose("Did you reach for", "reached for"),
+        feeling,
+    ]
+
+    // MARK: The questions they share
+    //
+    // Each is written once (0094). How one is asked may change with the moment;
+    // its answers may not, so that a reason counts as the same reason wherever
+    // it was given.
+
+    private static func purpose(_ ask: String, _ did: String) -> GuidedQuestion {
+        GuidedQuestion(prompt: "\(ask) \(appToken) on purpose?", options: [
+            GuidedOption(label: "Yes", clause: "I \(did) \(appToken) on purpose."),
+            GuidedOption(label: "No", clause: "I \(did) \(appToken) without meaning to."),
+        ])
+    }
+
+    private static func reason(_ ask: String) -> GuidedQuestion {
+        GuidedQuestion(prompt: ask, options: [
             GuidedOption(label: "Research", clause: "Right now I am looking something up."),
             GuidedOption(label: "A specific task", clause: "Right now I am in the middle of something."),
             GuidedOption(label: "Relaxing", clause: "Right now I am chilling."),
             GuidedOption(label: "Killing time", clause: "Right now I am killing time."),
             GuidedOption(label: "Something else", clause: nil),
-        ]),
-        GuidedQuestion(prompt: "How do you feel about this reach?", options: [
-            GuidedOption(label: "Good", clause: "I feel good about this reach."),
-            GuidedOption(label: "Bad", clause: "I feel bad about this reach."),
-            GuidedOption(label: "Neutral", clause: "I don't feel much either way about it."),
-        ]),
-    ]
+        ])
+    }
+
+    private static let feeling = GuidedQuestion(prompt: "How do you feel about this reach?", options: [
+        GuidedOption(label: "Good", clause: "I feel good about this reach."),
+        GuidedOption(label: "Bad", clause: "I feel bad about this reach."),
+        GuidedOption(label: "Neutral", clause: "I don't feel much either way about it."),
+    ])
 
     /// The session script (0087) — the second value 0071's header predicted.
     /// Asked *after* the app closed, from the close notification's tap-through,
@@ -125,6 +167,13 @@ enum GuidedScript {
             GuidedOption(label: "About the same", clause: "I'm leaving about the same as I came."),
         ]),
     ]
+
+    /// The one a screen asks from.
+    static func script(for mode: ReflectionMode, tapped: Bool, isCustom: Bool) -> [GuidedQuestion] {
+        if mode == .afterClosing { return afterClosing }
+        if tapped { return isCustom ? fromNotificationCustom : fromNotification }
+        return isCustom ? standardCustom : standard
+    }
 }
 
 /// Where the user is in the script, and what they have chosen so far.
@@ -183,7 +232,7 @@ struct GuidedAnswers: Equatable, Sendable {
     /// `""` would be an entry in neither while still looking like one in the
     /// store. (`ReflectionsExport` stopped filtering in 0093 — it exports
     /// wordless reaches deliberately — but it trims before deciding, so a
-    /// `""` reach still exports as a null `text`, never as words.)
+    /// `""` reach still exports as a null `reflection`, never as words.)
     func sentence(appName: String) -> String? {
         let clauses = zip(script, chosen).compactMap { question, index -> String? in
             guard let index, question.options.indices.contains(index) else { return nil }

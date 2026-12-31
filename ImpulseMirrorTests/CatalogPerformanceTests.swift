@@ -268,7 +268,14 @@ final class AddScreenRenderTests: XCTestCase {
         // so this also stands as evidence the warm-up is store-independent,
         // which is the whole premise `CatalogPrewarm`'s doc comment rests on.
         CatalogPrewarm.run()
-        let afterPrewarm = layoutOnce(NavigationStack { TrackedAppsView() }.modelContainer(container))
+        // The fastest of five, as in the steady-state test below. GitHub's
+        // machines sometimes stand still for seconds: this took 3.2s and 4.1s
+        // there in two runs of December 2026, against 0.1s here, and a single
+        // sample can land in exactly that moment. A screen that did not stay
+        // warm would be slow all five times.
+        let afterPrewarm = (0..<5).map { _ in
+            layoutOnce(NavigationStack { TrackedAppsView() }.modelContainer(container))
+        }.min() ?? .infinity
         print("add screen, after CatalogPrewarm.run: \(String(format: "%.1f", afterPrewarm * 1000))ms")
 
         XCTAssertGreaterThan(cold, afterPrewarm * 2,

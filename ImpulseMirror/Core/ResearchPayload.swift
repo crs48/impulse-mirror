@@ -227,6 +227,8 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
     case redfin
     case rightmove
     case autotrader
+    case chrome
+    case safari
 
     // NOTE (0052 risk): dating apps. A published inference of the form "people
     // reach for <dating app> at 11pm" borders an Art. 9 inference about sex
@@ -240,12 +242,10 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
 
     /// Anything not on the shipped list. **Never a display name.**
     ///
-    /// 0059 deleted the iOS custom-app form, so no iOS surface can mint a new
-    /// off-registry name any more. This case and the collapse below are still
-    /// **live**, and a remnant sweep must not read them as dead: targets a
-    /// pre-0059 build created are grandfathered and still contribute, macOS
-    /// tracks by bundle id with arbitrary display names (0034), and a deleted
-    /// target reaches `init` as `nil`.
+    /// Four things land here: a mirror the person named themself (0094), whose
+    /// name `ResearchPayload.build` never even looks up; a custom target from
+    /// before 0059; a Mac app, tracked by bundle id under any display name
+    /// (0034); and a deleted target, which reaches `init` as `nil`.
     case other
 
     /// Unknown or user-typed names collapse to `.other`. The registry is the
@@ -277,7 +277,7 @@ enum AppCode: String, Codable, CaseIterable, Sendable {
 enum CategoryCode: String, Codable, CaseIterable, Sendable {
     case social, video, music, messaging, mail, ai, news, games, shopping
     case finance, sports, gambling, dating, habit, delivery, browsing
-    /// Off-registry, and grandfathered pre-0059 customs.
+    /// Anything the registry does not list. See `AppCode.other`.
     case other
 
     init(_ category: SchemeRegistry.Category?) {
@@ -412,8 +412,8 @@ extension ResearchPayload {
         }
         guard !eligible.isEmpty else { return nil }
 
-        // The category of a tracked app, by display name. Grandfathered and
-        // off-registry targets have none and land in `.other`.
+        // The category of a tracked app, by display name. Off-registry targets
+        // have none and land in `.other`.
         let categoryByName = Dictionary(
             SchemeRegistry.known.map { ($0.name, $0.category) },
             uniquingKeysWith: { first, _ in first })
@@ -421,7 +421,10 @@ extension ResearchPayload {
         struct Key: Hashable { let app: AppCode?, category: CategoryCode, hour: Int }
         var buckets: [Key: Int] = [:]
         for r in eligible {
-            let name = r.target?.displayName
+            // A name a person typed is not looked up at all (0094): the catalog
+            // can learn an app of that name later, and a private name would
+            // then start going out as that app's code.
+            let name = r.target.flatMap { $0.isCustom ? nil : $0.displayName }
             let category = CategoryCode(name.flatMap { categoryByName[$0] })
             // THE bucketing step (0061). A dating or news app contributes its
             // category and nothing else: `app` is nil, and the specific app

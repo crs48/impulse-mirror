@@ -190,6 +190,20 @@ final class DayAxisTests: XCTestCase {
         XCTAssertTrue(phrase.contains("2025"), phrase)
     }
 
+    /// In Beirut the clocks go forward at midnight, so that Sunday begins at
+    /// 01:00 and is 23 hours long. It was still "Today" on the Monday (0094).
+    func testADayWithoutAMidnightIsYesterdayTheDayAfter() {
+        cal.timeZone = TimeZone(identifier: "Asia/Beirut")!
+        let sunday = date(2027, 3, 28)
+        XCTAssertEqual(cal.component(.hour, from: cal.startOfDay(for: sunday)), 1, "the day this is about")
+        func title(on day: Date) -> String { DayPhrase.title(sunday, now: day, calendar: cal) }
+        XCTAssertEqual(title(on: date(2027, 3, 28, 23)), "Today")
+        XCTAssertEqual(title(on: date(2027, 3, 29, 0, 5)), "Yesterday")
+        XCTAssertEqual(title(on: date(2027, 3, 29, 23)), "Yesterday")
+        XCTAssertEqual(title(on: date(2027, 3, 30)), "March 28")
+        XCTAssertEqual(DayPhrase.title(date(2027, 3, 27), now: sunday, calendar: cal), "Yesterday")
+    }
+
     // MARK: - DayPhrase.headline
 
     /// Only today wears its day: on any other page the display line above has
@@ -252,14 +266,47 @@ final class DayAxisTests: XCTestCase {
                        "You didn't reach for your apps")
     }
 
+    /// 0094 — the count takes in mirrors people named themselves, and a book is
+    /// not one of your apps.
+    func testHeadlineDoesNotCallEverythingAnApp() {
+        let now = date(2026, 8, 16), past = date(2026, 8, 15)
+        func line(_ count: Int, _ day: Date) -> String {
+            DayPhrase.headline(count: count, day: day, onlyApps: false, now: now, calendar: cal)
+        }
+        XCTAssertEqual(line(9, now), "You reached for something 9 times today")
+        XCTAssertEqual(line(1, past), "You reached for something once")
+        XCTAssertEqual(line(0, now), "You haven't reached for anything today")
+        XCTAssertEqual(line(0, past), "You didn't reach for anything")
+    }
+
+    /// 0094 — people name mirrors "GTA 6" and "PS5", and "GTA 6 2 times" is two
+    /// numbers in a row. After a name like that the count is a word.
+    func testACountIsAWordAfterANameThatEndsInANumber() {
+        let said = [(1, "once"), (2, "twice"), (3, "three times"), (12, "twelve times"),
+                    (21, "twenty-one times")]
+        for (count, words) in said {
+            XCTAssertEqual(DayPhrase.times(count, after: "GTA 6"), words)
+        }
+        for name in ["PS5", "bet365", "パズル６"] {
+            XCTAssertEqual(DayPhrase.times(2, after: name), "twice", name)
+        }
+        for name in ["Instagram", "9GAG", "GTA (6)", ""] {
+            XCTAssertEqual(DayPhrase.times(1, after: name), "once", name)
+            XCTAssertEqual(DayPhrase.times(12, after: name), "12 times", name)
+        }
+    }
+
     /// House rule: no em dashes in user-facing copy.
     func testCopyCarriesNoEmDashes() {
         let now = date(2026, 8, 16)
         for back in 0...14 {
             let day = cal.date(byAdding: .day, value: -back, to: now)!
             for count in [0, 1, 14] {
-                let line = DayPhrase.headline(count: count, day: day, now: now, calendar: cal)
-                XCTAssertFalse(line.contains("\u{2014}"), line)
+                for onlyApps in [true, false] {
+                    let line = DayPhrase.headline(count: count, day: day, onlyApps: onlyApps,
+                                                  now: now, calendar: cal)
+                    XCTAssertFalse(line.contains("\u{2014}"), line)
+                }
             }
             XCTAssertFalse(DayPhrase.display(day, now: now, calendar: cal)
                                .contains("\u{2014}"))

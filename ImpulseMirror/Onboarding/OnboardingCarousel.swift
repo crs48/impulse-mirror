@@ -35,7 +35,9 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
         // It went through "Name the impulse" on the way, which is shorter and
         // says less: naming is one thing you might do with an impulse, and
         // reflecting is the thing this app is for.
-        case .reflect:  "Reflect on your impulse\neach time you open it."
+        //
+        // "Before", not "each time" (0094): how often it asks is theirs to set.
+        case .reflect:  "Reflect on your impulse\nbefore you open it."
         // Was "Find your patterns. / Even the sneaky ones ;)" (Ananta,
         // 2026-09-02). Two lines saying one thing: the first made the claim
         // and the second only restated what kind, so naming the kind outright

@@ -43,16 +43,15 @@ enum AppSearch {
                         name: (T) -> String,
                         aliases: (T) -> [String],
                         for query: String) -> [T] {
-        let q = query.lowercased()
         // Decorate once, then sort. `aliases` allocates an array per call, and
         // a comparator runs O(n log n) times: computing the tier inside it cost
         // roughly 3,000 allocations per keystroke at catalog size, in the hot
         // path 0088 spent three passes shrinking.
         let decorated = items.enumerated().map { pair -> (tier: Int, offset: Int, element: T) in
             let tier: Int
-            if name(pair.element).lowercased().hasPrefix(q) {
+            if begins(name(pair.element), query) {
                 tier = 0
-            } else if aliases(pair.element).contains(where: { $0.lowercased().hasPrefix(q) }) {
+            } else if aliases(pair.element).contains(where: { begins($0, query) }) {
                 tier = 1
             } else {
                 tier = 2
@@ -64,10 +63,14 @@ enum AppSearch {
         }.map(\.element)
     }
 
-    /// Case- and diacritic-insensitive substring match, the filter that runs
-    /// before `rank`.
+    /// Match and rank with the same spelling rules as MirrorName.unclaimed.
+    /// When that hides the naming shortcut, the matching row must be visible.
     static func matches(_ name: String, _ query: String) -> Bool {
-        name.localizedCaseInsensitiveContains(query)
+        MirrorName.key(name).contains(MirrorName.key(query))
+    }
+
+    private static func begins(_ name: String, _ query: String) -> Bool {
+        MirrorName.key(name).hasPrefix(MirrorName.key(query))
     }
 
     /// True when the query hits the name or any alias (0065).
@@ -104,11 +107,10 @@ enum AppSearch {
     static func sections<T>(_ items: [T], name: (T) -> String,
                             aliases: (T) -> [String], query: String)
         -> [(title: String, rows: [T])] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.isEmpty else {
-            let hits = items.filter { matches(name: name($0), aliases: aliases($0), trimmed) }
+        if let cleaned = MirrorName.clean(query) {
+            let hits = items.filter { matches(name: name($0), aliases: aliases($0), cleaned) }
             return hits.isEmpty ? []
-                                : [("Results", rank(hits, name: name, aliases: aliases, for: trimmed))]
+                                : [("Results", rank(hits, name: name, aliases: aliases, for: cleaned))]
         }
         let sorted = items.sorted {
             name($0).localizedCaseInsensitiveCompare(name($1)) == .orderedAscending
@@ -124,9 +126,12 @@ enum AppSearch {
     }
 
     /// The section a name belongs to: its first letter, or "#" for anything
-    /// that does not start with one (8 Ball Pool, 9GAG).
+    /// that does not start with one (8 Ball Pool, 9GAG). An accented Latin letter
+    /// goes under the plain one, or "Été" would sit alone after Z (0094). Any
+    /// other script keeps its own letters.
     static func indexLetter(_ name: String) -> String {
         guard let first = name.first, first.isLetter else { return "#" }
-        return String(first).uppercased()
+        let plain = String(first).folding(options: .diacriticInsensitive, locale: nil)
+        return (plain.allSatisfy(\.isASCII) ? plain : String(first)).uppercased()
     }
 }

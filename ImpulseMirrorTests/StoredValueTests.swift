@@ -21,6 +21,7 @@ final class StoredValueTests: XCTestCase {
         XCTAssertEqual(Surface.deepLink.rawValue, "deepLink")
         XCTAssertEqual(Surface.macAppOpen.rawValue, "macAppOpen")
         XCTAssertEqual(Surface.manual.rawValue, "manual")
+        XCTAssertEqual(Surface.byHand.rawValue, "byHand")
         XCTAssertEqual(Surface.closeIntent.rawValue, "closeIntent")
         XCTAssertEqual(Surface.preview.rawValue, "preview")
         XCTAssertEqual(Surface.demoSeed.rawValue, "demoSeed")
@@ -35,7 +36,8 @@ final class StoredValueTests: XCTestCase {
     /// unknown surface that still counts, not vanish from the mirror.
     func testOnlyTheNonReachSurfacesAreExcludedFromTheCount() {
         let surfaces = ["appIntent", "appIntentAllApps", "safariExt", "deepLink",
-                        "macAppOpen", "manual", "closeIntent", "preview", "demoSeed"]
+                        "macAppOpen", "manual", "byHand", "closeIntent",
+                        "preview", "demoSeed"]
         let reaches = surfaces.map { Reach(at: Date(), surface: $0, intercepted: true) }
 
         let counted = MirrorStats.reaches(reaches).map(\.surface)
@@ -43,6 +45,8 @@ final class StoredValueTests: XCTestCase {
                        "a reflection started from the mirror is journaling, never a reach")
         XCTAssertFalse(counted.contains("closeIntent"),
                        "a session note answered after closing is not a reach (0087)")
+        XCTAssertTrue(counted.contains("byHand"),
+                      "\"I'm reaching for it\" is started from the mirror too, and it is one (0094)")
         XCTAssertEqual(counted.count, surfaces.count - 2,
                        "every other surface counts, including the demo ones")
     }
@@ -87,6 +91,20 @@ final class StoredValueTests: XCTestCase {
     func testNotificationAccessKeysAreExactlyThese() {
         XCTAssertEqual(NotificationAccess.allowedKey, "notifications.allowed")
         XCTAssertEqual(NotificationAccess.askedKey, "notifications.alertAsked")
+    }
+
+    /// The screen cooldown's settings (0094). Rename a length and everyone who
+    /// chose it is quietly back on an hour; rename a key and every choice is.
+    func testScreenCooldownValuesAreExactlyThese() {
+        XCTAssertEqual(ScreenCooldown.Length.everyTime.rawValue, "everyTime")
+        XCTAssertEqual(ScreenCooldown.Length.fifteenMinutes.rawValue, "fifteenMinutes")
+        XCTAssertEqual(ScreenCooldown.Length.thirtyMinutes.rawValue, "thirtyMinutes")
+        XCTAssertEqual(ScreenCooldown.Length.oneHour.rawValue, "oneHour")
+        XCTAssertEqual(ScreenCooldown.Length.threeHours.rawValue, "threeHours")
+        XCTAssertEqual(ScreenCooldown.Length.allCases.count, 5)
+        XCTAssertEqual(ScreenCooldown.lengthKey, "screenCooldown.length")
+        XCTAssertEqual(ScreenCooldown.quietAppKey, "screenCooldown.quietApp")
+        XCTAssertEqual(ScreenCooldown.explainedKey, "screenCooldown.explained")
     }
 
     /// Persisted inside every stored weekly review and re-matched by raw value
@@ -147,6 +165,27 @@ final class StoredValueTests: XCTestCase {
     /// device silently reverts to before-mode.
     func testReflectionTimingKeyIsExactlyThis() {
         XCTAssertEqual(ReflectionTiming.storageKey, "reflectAfterClosing.enabled")
+    }
+
+    /// When and for which version we last asked for an App Store review
+    /// (0094). Rename a key and everybody who was just asked is asked again.
+    func testAppStoreReviewKeysAreExactlyThese() throws {
+        let suiteName = "stored.values.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        AppStoreReview.Asked(at: Date(timeIntervalSince1970: 1_790_000_000), version: "1.2.3")
+            .remember(in: defaults)
+        XCTAssertEqual(defaults.double(forKey: "appStoreReview.askedAt"), 1_790_000_000)
+        XCTAssertEqual(defaults.string(forKey: "appStoreReview.askedVersion"), "1.2.3")
+        AppStoreReview.rememberLettingGo(at: Date(timeIntervalSince1970: 1_790_000_060), in: defaults)
+        XCTAssertEqual(defaults.double(forKey: "appStoreReview.letGoAt"), 1_790_000_060)
+    }
+
+    /// Whether something other than the person opened the app the last time
+    /// (0094). Rename it and somebody an automation has just brought in counts
+    /// as having come by themselves.
+    func testVisitKeyIsExactlyThis() {
+        XCTAssertEqual(Visit.broughtInKey, "visit.broughtIn")
     }
 }
 

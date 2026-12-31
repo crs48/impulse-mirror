@@ -6,10 +6,11 @@ import UIKit
 /// Built-in URL schemes for common target apps, used to deep-link the user
 /// back after they choose to proceed (0001).
 ///
-/// Since 0059 this list is also the **ceiling**: the custom-app form is gone, so an
-/// app that is not here cannot be tracked at all (targets a pre-0059 build created
-/// are grandfathered, but no new ones can be made). Adding an app is a code change,
-/// and a scheme that drifts is our bug rather than the user's workaround.
+/// This list is the ceiling on what the app can **open**, not on what it can
+/// mirror (0094). An app that is not here can still be named by hand
+/// (`MirrorCreation.track(named:)`), but a mirror like that has no address, so it
+/// cannot send anyone back to the app afterwards. Adding an app here is a code
+/// change, and a scheme that drifts is our bug rather than the user's workaround.
 ///
 /// 0061 grew it from 33 apps to ~190 across 16 categories, and 0088 added 47
 /// **universal-link** entries: an entry's address may be a custom scheme or an
@@ -164,7 +165,8 @@ enum SchemeRegistry {
     /// schemes drift with app updates, vendors reshuffle their AASA claims —
     /// and the failed open becomes a `target.open_failed` /
     /// `target.ul_open_failed` ledger row rather than a silently dead button.
-    /// An app not listed here cannot be tracked at all since 0059.
+    /// An app not listed here can still have a mirror the person names
+    /// themself; it just cannot be opened from one (0094).
     static let known: [Entry] = [
         // Social & feed
         Entry(key: "instagram", name: "Instagram", scheme: "instagram://", verifiedOn: "2026-08-05", symbol: "camera", category: .social, aliases: ["Insta", "IG"]),
@@ -377,6 +379,13 @@ enum SchemeRegistry {
         Entry(key: "redfin", name: "Redfin", scheme: "redfin://", verifiedOn: "2026-08-05", symbol: "building.2.crop.circle", category: .browsing),
         Entry(key: "rightmove", name: "Rightmove", scheme: "rightmove://", verifiedOn: "2026-08-05", symbol: "key", category: .browsing),
         Entry(key: "autotrader", name: "Autotrader", scheme: "https://www.autotrader.com/", verifiedOn: "2026-08-17", symbol: "car", category: .browsing),
+        // The two browsers (0094), the most requested apps. `googlechrome://`
+        // names no page, so Chrome comes forward as it was left. Safari offers
+        // no such address: every one adds a tab. An empty web search keeps that
+        // tab empty. `x-safari-https://` looks like the obvious choice, but on
+        // iOS 17 and 18 Safari answers it with "the address is invalid".
+        Entry(key: "chrome", name: "Chrome", scheme: "googlechrome://", verifiedOn: "", symbol: "smallcircle.filled.circle", category: .browsing, aliases: ["Google Chrome"]),
+        Entry(key: "safari", name: "Safari", scheme: "x-web-search://", verifiedOn: "", symbol: "safari", category: .browsing),
     ]
 
     // MARK: - Wanted, once someone finds a scheme
@@ -387,7 +396,8 @@ enum SchemeRegistry {
     // "Open" opens something, and an entry with no scheme quietly is not.
     //
     // The scheme beside each name is the candidate that was TRIED AND FAILED,
-    // recorded so nobody spends the same guess twice. Two promotion routes
+    // recorded so nobody spends the same guess twice. `guess:` in place of
+    // `tried:` marks one nobody has tapped yet (0094). Two promotion routes
     // (0088): check the app's AASA for a universal link first (Apple's mirror
     // at app-site-association.cdn-apple.com/a/v1/<domain> is the copy iOS
     // reads, and it ignores the vendor's bot walls), and only then the IPA
@@ -417,6 +427,14 @@ enum SchemeRegistry {
     //   MSNBC                      tried: msnbc://
     //   Politico                   tried: politico://
     //   The Hill                   tried: thehill://
+    //   Tagesschau                 guess: tagesschau://
+    //     (asked for by a user, 0094. No public source names a scheme, and
+    //     tagesschau.de answers Apple's AASA fetch with a 403, so there is no
+    //     universal link to fall back on.)
+    //   Squirrel News              guess: https://squirrel-news-789fd.web.app/
+    //     (asked for by a user, 0094. The app's Firebase host names it in an
+    //     AASA file, which only works if the shipping app claims that domain.
+    //     squirrelnews:// is the next guess.)
     //
     // Games
     //   Words with Friends         tried: WordsWithFriends3://
@@ -465,13 +483,36 @@ enum SchemeRegistry {
     /// The frozen key for a stored scheme, used to backfill and stamp
     /// `Target.catalogKey`. Matches the stored scheme exactly; a target whose
     /// scheme matches no entry (a grandfathered pre-0059 custom app) has no key.
-    /// The empty string never matches: Mac bundle-id targets store an empty
-    /// scheme, and a future schemeless catalog entry must not stamp its key
-    /// onto (or dedupe into) an arbitrary Mac row.
+    /// The empty string never matches: Mac bundle-id targets and mirrors a
+    /// person named themself (0094) all store an empty scheme, and a future
+    /// schemeless catalog entry must not stamp its key onto one of them.
     static func key(forScheme scheme: String) -> String? {
         guard !scheme.isEmpty else { return nil }
         return known.first { $0.scheme == scheme }?.key
     }
+
+    /// The app somebody means when they type its name (0094): by name or alias,
+    /// setting aside case, accents, spaces and punctuation. This is what sends
+    /// "instagram" to Instagram's own setup instead of to a mirror that could
+    /// never open it.
+    static func entry(named name: String) -> Entry? {
+        let key = MirrorName.looseKey(name)
+        return key.isEmpty ? nil : byLooseName[key]
+    }
+
+    /// Built with the first search or the first typed name, never by opening the
+    /// add screen.
+    /// Names go in ahead of aliases, so an alias cannot shadow another app.
+    private static let byLooseName: [String: Entry] = {
+        var found: [String: Entry] = [:]
+        for entry in known { found[MirrorName.looseKey(entry.name)] = entry }
+        for entry in known {
+            for alias in entry.aliases where found[MirrorName.looseKey(alias)] == nil {
+                found[MirrorName.looseKey(alias)] = entry
+            }
+        }
+        return found
+    }()
 
     /// Known apps grouped by category, in category order — for the add-app picker.
     static var grouped: [(category: Category, entries: [Entry])] {

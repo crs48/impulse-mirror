@@ -794,7 +794,8 @@ enum MirrorMigrationPlan: SchemaMigrationPlan {
 
 /// Reconciles `Target.catalogKey` against the registry by stored scheme — the
 /// one field old rows carry verbatim. Grandfathered customs match nothing and
-/// stay keyless. The reconcile enforces **exactly one row per key**:
+/// stay keyless, and so do mirrors a person named themself, whose scheme is
+/// empty (0094). The reconcile enforces **exactly one row per key**:
 ///
 /// - The winner is the tracked row; among equals, a row already carrying the
 ///   key wins, so re-running never migrates a key between rows (no flapping),

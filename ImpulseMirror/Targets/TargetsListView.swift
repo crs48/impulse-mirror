@@ -47,6 +47,10 @@ struct TargetsListView: View {
     // same PauseOptionsSheet with this app's wording.
     @State private var pausingApp: PauseRequest?
 
+    // 0094 — for the one-time card about an app that opened with no question.
+    @State private var cooldown = ScreenCooldownState.shared
+    @State private var notifications = NotificationState.shared
+
     /// One app's pause drawer request — the row that asked, carried to the sheet.
     private struct PauseRequest: Identifiable {
         let id: UUID
@@ -171,8 +175,7 @@ struct TargetsListView: View {
             // this view holds open blocks that presentation. A reflection
             // outranks whatever housekeeping was underway.
             .onChange(of: reflectionRouter.pending) { _, pending in
-                guard pending != nil,
-                      pending?.surface != Surface.manual.rawValue else { return }
+                guard let pending, !pending.startsInApp else { return }
                 showingAdd = false
                 showingSettings = false
                 showPauseSheet = false
@@ -206,6 +209,8 @@ struct TargetsListView: View {
                 }
             }
             .navigationDestination(for: UUID.self) { mirrorDestination($0) }
+            .navigationDestination(for: FreshMirror.self) { mirrorDestination($0.id) }
+            .navigationDestination(for: OverviewPlace.self) { OverviewView($0) }
             // 0045 — the wrapped review cover, presented from the home row.
             .compatFullScreenCover(item: $wrappedRouter.presented) { stored in
                 NavigationStack {
@@ -217,6 +222,8 @@ struct TargetsListView: View {
                     }
                 }
             }
+            // 0094 — where the card about a quiet open leads.
+            .navigationDestination(for: CooldownRoute.self) { _ in CooldownView() }
             // Lazy expiry: an expired timed pause drops out when the app reactivates.
             // 0045 — the client runs the clock (0038): the first foreground after
             // Sunday 6pm generates the closed week's review.
@@ -238,6 +245,7 @@ struct TargetsListView: View {
                     let returning = leftTheApp
                     leftTheApp = false
                     refreshDays(resetToToday: returning)
+                    cooldown.refresh(appIds: targets.map(\.id))   // 0094
                     // 0050 — the foreground is still a wake source, and every
                     // foreground re-arms the pre-warm for the next close.
                     // 0075 — the shared sequence, gate included: a locked
@@ -254,6 +262,7 @@ struct TargetsListView: View {
                 // this a pause armed in an earlier launch shows no mark until
                 // the next foreground.
                 pause.refresh(appIds: targets.map(\.id))
+                cooldown.refresh(appIds: targets.map(\.id))
                 // 0075 — the shared sequence (provision → generate → receipt →
                 // arm), behind the gate: a locked device runs none of it.
                 await WeeklyReviewWake.run(ctx: ctx, source: .foreground)
@@ -274,10 +283,13 @@ struct TargetsListView: View {
             // A genuine presentation warms the type on its own regardless, so
             // skipping here costs nothing. Same reasoning covers
             // `shouldWarmKeyboard`: a search field genuinely in use should
-            // not have its focus contested by a hidden one warming up.
+            // not have its focus contested by a hidden one warming up. Nor
+            // should the question's, which is up within that second when an
+            // automation launched the app, and which any tap now types in (0094).
             .task {
                 try? await Task.sleep(for: .seconds(1))
-                guard !showingAdd, !showingSettings else { return }
+                guard !showingAdd, !showingSettings,
+                      ReflectionRouter.shared.pending == nil else { return }
                 CatalogPrewarm.run()
                 #if canImport(UIKit)
                 shouldWarmKeyboard = true
@@ -288,18 +300,14 @@ struct TargetsListView: View {
         // cover has dismissed and the home stack is back in view.
         .onChange(of: mirrorRouter.pendingTargetId) { _, id in
             guard let id else { return }
-            path.append(id)
-            mirrorRouter.clear()
+            showMirror(id)
         }
         // And once on arrival: a "See your mirror" tapped while onboarding
         // still owned the root sets the id BEFORE this view exists, and
         // `onChange` never fires for a value that was already there
         // (Ananta, 2026-08-24 — the tap landed on the guide instead).
         .onAppear {
-            if let id = mirrorRouter.pendingTargetId {
-                path.append(id)
-                mirrorRouter.clear()
-            }
+            if let id = mirrorRouter.pendingTargetId { showMirror(id) }
         }
         // Popping back from a mirror after a manual reflection changes the
         // day's numbers: re-read on every stack transition (cheap — one day of
@@ -307,7 +315,7 @@ struct TargetsListView: View {
         .onChange(of: path.count) { _, _ in refreshDays() }
         // A dismissed reflection leaves a reach behind it. Foregrounding can
         // run before the intercept logs (the cover's .task fires after this
-        // view's scenePhase handler), and closing with ✕ moves neither the
+        // view's scenePhase handler), and Skip or Done moves neither the
         // stack nor the scene phase — so without this the headline and the row
         // counts sit one reach short until something else happens to refresh.
         // A reflection means they just reached for something, which is a fact
@@ -324,6 +332,28 @@ struct TargetsListView: View {
         // Re-tracking an app that still has history from an earlier stretch is
         // the same bug in reverse.
         .onChange(of: targets.map(\.id)) { _, _ in refreshDays() }
+        #if os(iOS)
+        // 0094: any page pushed onto this stack counts, by depth, not by name.
+        .asksForAppStoreReview(pagesOpen: path.count)
+        #endif
+    }
+
+    /// The mirror the reflection asked for, straight above the home. It replaces
+    /// the stack rather than adding to it (0094): a reflection started from a
+    /// mirror's own page asks for the page already showing, and a second copy of
+    /// it would put two live queries on one model, which hangs this app.
+    private func showMirror(_ id: UUID) {
+        path = NavigationPath([FreshMirror(id: id)])
+        mirrorRouter.clear()
+    }
+
+    /// A mirror's page that is never the one already there. That one may have
+    /// its entries or its setup open above it, and this path knows nothing of
+    /// those: given the same id once more, it would change nothing.
+    private struct FreshMirror: Hashable {
+        let id: UUID
+        private let page = UUID()
+        init(id: UUID) { self.id = id }
     }
 
     private func pausedBanner(until: Date) -> some View {
@@ -362,6 +392,7 @@ struct TargetsListView: View {
         let counted = MirrorStats.reaches((try? ctx.fetch(d)) ?? [])
         let tracked = Set(targets.map(\.id))
         let mine = counted.filter { r in r.target.map { tracked.contains($0.id) } ?? false }
+        let removed = counted.filter { r in r.target.map { !tracked.contains($0.id) } ?? false }
 
         // Sliced by the same tested function the day axis is specified in
         // (`MirrorStats.onDay`), rather than a second grouping written inline
@@ -370,7 +401,8 @@ struct TargetsListView: View {
             let reaches = MirrorStats.onDay(mine, day, calendar: cal)
             out[day] = DaySnapshot(day: day,
                                    hourly: MirrorStats.byHour(reaches),
-                                   countsByTarget: MirrorStats.countByTarget(reaches))
+                                   countsByTarget: MirrorStats.countByTarget(reaches),
+                                   omitsRemovedApps: !MirrorStats.onDay(removed, day, calendar: cal).isEmpty)
         }
 
         // Seeding, and the midnight rollover, in one tested rule (`DayWindow.
@@ -415,14 +447,36 @@ struct TargetsListView: View {
         }
     }
 
+    /// The one-time explanation (0094).
+    private var cooldownCard: CooldownCard? {
+        guard let app = cooldown.toExplain(among: targets) else { return nil }
+        return CooldownCard(
+            app: app.displayName,
+            length: cooldown.length(for: app.id),
+            notifies: cooldown.notifies,
+            asked: notifications.asked,
+            onNotify: {
+                #if os(iOS)
+                notifications.turnOn()
+                #endif
+            },
+            onChange: {
+                cooldown.markExplained()
+                path.append(CooldownRoute())
+            },
+            onDismiss: { withAnimation(Motion.response) { cooldown.markExplained() } })
+    }
+
     // MARK: The home scroll (0060 mockup)
 
     private var home: some View {
-        HomeScroll(
+        let onlyApps = !targets.contains(where: \.isCustom)
+        return HomeScroll(
             pausedUntil: pause.until,
             onResume: { pause.resume() },
             greeting: greeting,
             days: days,
+            cooldownCard: cooldownCard,
             // Nil writes are dropped. `scrollPosition(id:)` sets its binding to
             // nil whenever the scroll is not settled on a page, and `day` reads
             // through to today when it is nil — so a half-finished drag from a
@@ -433,19 +487,26 @@ struct TargetsListView: View {
                                  set: { if let new = $0 { selectedDay = new } }),
             page: { day in
                 let snap = snapshot(for: day)
-                return DayPage(headline: DayPhrase.headline(count: snap.total, day: day),
+                return DayPage(headline: DayPhrase.headline(count: snap.total, day: day,
+                                                            onlyApps: onlyApps),
                                hourly: snap.hourly)
             },
             review: reviewStore.latest,
             onReview: { wrappedRouter.present($0) },
             onPauseApp: { pausingApp = .init(id: $0.id, name: $0.name) },
             onResumeApp: { pause.resume(app: $0) },
+            onReachByHand: { ByHandReach.begin(targetId: $0) },
             onAdd: { showingAdd = true },
+            onOverview: { path.append(OverviewPlace()) },
+            onOpenDay: { path.append(OverviewPlace(opening: snapshot(for: $0), mirrors: targets.map(\.id))) },
             rollsCounts: countsAreLive,
+            onlyApps: onlyApps,
             rows: targets.map { .init(id: $0.id, name: $0.displayName,
                                       count: countLabel(for: $0),
                                       needsSetup: rowNeedsSetup($0),
-                                      pausedUntil: pause.pausedUntil(app: $0.id)) })
+                                      pausedUntil: pause.pausedUntil(app: $0.id),
+                                      reachesByHand: $0.isCustom,
+                                      canPause: !AutomationVerification.isByHandOnly($0)) })
     }
 
     /// "14 today" on today, bare "14" on any other day (0073): the day is
@@ -464,7 +525,7 @@ struct TargetsListView: View {
     /// builds no automation and never shows the glyph.
     private func rowNeedsSetup(_ target: Target) -> Bool {
         (countsByTarget[target.id] ?? 0) == 0
-            && AutomationVerification.setupPending(targetId: target.id)
+            && AutomationVerification.setupPending(for: target)
     }
 
     @ViewBuilder
@@ -496,6 +557,11 @@ struct TargetsListView: View {
             // and the section above this card is called "Your mirrors".
             Button("Add a mirror") { showingAdd = true }
                 .buttonStyle(.borderedProminent)
+            // 0094 — a removed mirror keeps its history, and the Overview is the
+            // one page left that shows it.
+            if earliestReach != nil {
+                Button("See your overview") { path.append(OverviewPlace()) }
+            }
         }
     }
 
@@ -516,6 +582,12 @@ struct HomeScroll: View {
         /// mark stays visible even while the global banner is up, so "Resume
         /// reflections" never silently promises this app back.
         var pausedUntil: Date? = nil
+        /// 0094 — a mirror the person named themself, so its menu offers the
+        /// reach it cannot always see for itself.
+        var reachesByHand = false
+        /// 0094 — false while nothing but a tap ever starts it: there is no
+        /// asking to pause.
+        var canPause = true
     }
 
     var pausedUntil: Date?
@@ -526,6 +598,9 @@ struct HomeScroll: View {
     /// 0073 — the swipeable days, oldest first and today last. Empty means
     /// "just `date`'s day", which is what a store with nothing in it gets.
     var days: [Date] = []
+    /// 0094 — the once-ever card about an app that opened with no question.
+    /// Defaulted so the snapshot goldens construct `HomeScroll` unchanged.
+    var cooldownCard: CooldownCard? = nil
     var selectedDay: Binding<Date?> = .constant(nil)
     /// One day's sentence and shape, asked for lazily: the pager only builds
     /// the page it is showing and its neighbours.
@@ -541,14 +616,22 @@ struct HomeScroll: View {
     /// the owner builds.)
     var onPauseApp: (Row) -> Void = { _ in }
     var onResumeApp: (UUID) -> Void = { _ in }
+    /// 0094 — "I'm reaching for it", from the row's menu.
+    var onReachByHand: (UUID) -> Void = { _ in }
     /// 0088 — the card's terminal "Add a mirror" row. Defaulted so the
     /// snapshot goldens construct `HomeScroll` unchanged.
     var onAdd: () -> Void = {}
+    /// 0094 — the Overview, from its own card and from a day's plot.
+    var onOverview: () -> Void = {}
+    var onOpenDay: ((Date) -> Void)?
     /// Do the row counts roll as they change? False through the launch, until
     /// the owner has real numbers on screen — see `TargetsListView
     /// .countsAreLive`. Defaulted off so the goldens, which render one fixed
     /// day, construct this unchanged.
     var rollsCounts = false
+    /// 0094 — false with a mirror among them that the person named themself,
+    /// which may be a book: then these are mirrors, not apps.
+    var onlyApps = true
     let rows: [Row]
 
     var body: some View {
@@ -565,6 +648,10 @@ struct HomeScroll: View {
                         .padding(.top, Tokens.Space.s)
                 }
 
+                if let cooldownCard {
+                    cooldownCard.padding(.top, Tokens.Space.s)
+                }
+
                 // 0073 — the day axis. The date line, the greeting, the
                 // sentence and the plot all live inside it now, because all
                 // four are about one day and this is the thing that changes
@@ -574,7 +661,8 @@ struct HomeScroll: View {
                          now: date,
                          greeting: greeting,
                          page: page,
-                         scrolls: pagesDays)
+                         scrolls: pagesDays,
+                         onOpenDay: onOpenDay)
 
                 // 0067 — the global pause moved off this header and into the
                 // toolbar (Ananta). It is a rare, screen-wide action, and a
@@ -634,6 +722,17 @@ struct HomeScroll: View {
                 // one text that is meant to move does the same job and can
                 // reach nothing else.
 
+                // 0094 — every mirror at once, over any stretch of time. Its own
+                // card rather than a row above: those are apps, and this is not.
+                Card {
+                    Button(action: onOverview) {
+                        DoorRow(symbol: "chart.bar", title: "Overview",
+                                caption: "All your \(onlyApps ? "apps" : "mirrors"), by day, week, month or year")
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.top, Tokens.Space.xl)
+
                 // 0045 — the latest wrapped review, when one exists. It sits
                 // below the mirrors (2026-08-04): the week is a thing to go
                 // and read, not a thing to be told, and at the top it competed
@@ -681,18 +780,24 @@ struct HomeScroll: View {
         return Calendar.current.isDate(day, inSameDayAs: date)
     }
 
-    /// The row's long-press menu (0064): pause this one mirror, or resume it.
-    /// Deliberately the only per-app control — the row is the mirror the pause
-    /// acts on, and it is where the paused state shows.
+    /// The row's long-press menu: pause this one mirror, or resume it (0064).
+    /// The row is the mirror the pause acts on, and it is where the paused state
+    /// shows. A mirror of the person's own gets the reach first (0094), so that
+    /// saying "I'm about to" does not take a trip through its page.
     @ViewBuilder
     private func rowMenu(_ row: Row) -> some View {
+        if row.reachesByHand {
+            Button { onReachByHand(row.id) } label: {
+                Label(CustomMirrorCopy.reachMenuItem(row.name), systemImage: "hand.tap")
+            }
+        }
         if let until = row.pausedUntil {
             Section("Paused \(PausePhrase.describe(until))") {
                 Button { onResumeApp(row.id) } label: {
                     Label("Resume reflections", systemImage: "play.fill")
                 }
             }
-        } else {
+        } else if row.canPause {
             Button { onPauseApp(row) } label: {
                 Label(PausePhrase.pauseAppMenuItem(row.name), systemImage: "zzz")
             }
@@ -706,24 +811,46 @@ private struct WeeklyReviewRow: View {
     let review: StoredReview
 
     var body: some View {
+        // The label, not the key: under a cadence that closes more than once a
+        // day the identity carries an hour, and "2026-08-01-08" is a file name,
+        // not a sentence.
+        DoorRow(symbol: "sparkles.rectangle.stack", title: "Your week, mirrored",
+                caption: "Week ending \(WeeklyReviewCoordinator.label(forKey: review.weekEnding))",
+                isNew: review.viewedAt == nil)
+    }
+}
+
+/// A home row that opens a screen which is not one app's mirror: a glyph, a
+/// name, and a line about what is behind it.
+private struct DoorRow: View {
+    let symbol: String
+    let title: String
+    let caption: String
+    /// The unviewed dot.
+    var isNew = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
         HStack(spacing: Tokens.Space.m) {
-            Image(systemName: "sparkles.rectangle.stack")
-                .font(.title3)
-                .frame(width: 30)
-                .foregroundStyle(Tokens.textPrimary)
+            // At the accessibility sizes the words need its room as well: beside
+            // it, "Overview" was broken into three lines.
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: symbol)
+                    .font(.title3)
+                    // At least, not exactly: the glyph grows with the text.
+                    .frame(minWidth: 30)
+                    .foregroundStyle(Tokens.textPrimary)
+            }
             VStack(alignment: .leading, spacing: 2) {
-                Text("Your week, mirrored")
+                Text(title)
                     .font(.amBody)
                     .foregroundStyle(Tokens.textPrimary)
-                // The label, not the key: under a cadence that closes more than
-                // once a day the identity carries an hour, and "2026-08-01-08"
-                // is a file name, not a sentence.
-                Text("Week ending \(WeeklyReviewCoordinator.label(forKey: review.weekEnding))")
+                Text(caption)
                     .font(.amCaption)
                     .foregroundStyle(Tokens.textSecondary)
             }
             Spacer()
-            if review.viewedAt == nil {
+            if isNew {
                 Circle().fill(.tint).frame(width: 9, height: 9)
                     .accessibilityLabel("New")
             }
@@ -732,6 +859,9 @@ private struct WeeklyReviewRow: View {
                 .foregroundStyle(Tokens.textTertiary)
         }
         .padding(.horizontal, Tokens.Space.m)
+        // Inside the minimum height until the text outgrows it, and then the
+        // words still stop short of the card's edge.
+        .padding(.vertical, Tokens.Space.s)
         .frame(minHeight: Tokens.rowHeight)
         .contentShape(Rectangle())
     }

@@ -131,13 +131,13 @@ Three ways in:
   own log format (`Mon | 9:12pm | Instagram | tired`) for pasting a week in or
   out.
 - **Import** — the app's own export, sliced to a week with the preceding week
-  counted as the prior; or a fixture JSON pasted straight in. Both array
-  spellings parse: `reaches` (`schemaVersion 7` and later) and `reflections`
-  (6 and earlier), so an older file still imports. Rows with
-  `counted === false` are dropped, because journaling and after-closing notes
-  are not reaches; wordless rows are KEPT, as `words: ""`, which is what that
-  field has always meant here (0093 — before schema 7 no export could supply
-  them and the generator had to invent them).
+  counted as the prior; or a fixture JSON pasted straight in. Any file with a
+  `schemaVersion` imports: `exportRows` gives the same reaches whichever version
+  it is. Journaling and after-closing notes are left out, because they are not
+  reaches; wordless reaches are KEPT, as `words: ""`, which is what that field
+  has always meant here (0093 — before schema 7 no export could supply them and
+  the generator had to invent them). Since schema 9 (0094) the hours are the
+  ones on the phone's clock, whatever time zone the lab runs in.
 
 **Download fixture JSON** writes the week in exactly the fixture shape. Drop it
 in `ImpulseMirror/Review/Fixtures/`, list it in `DigestFixtures.families`, and

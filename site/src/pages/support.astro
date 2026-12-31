@@ -3,9 +3,11 @@ import Base from "../layouts/Base.astro";
 import { supportEmail } from "../consts";
 const href = (p: string) => `${import.meta.env.BASE_URL}/${p}`.replace(/\/{2,}/g, "/");
 const troubleshooting = [
-  { lead: "Check the automation is on.", body: "In Shortcuts, open the Automation tab and confirm the automation for that app exists and runs immediately." },
+  { lead: "Check the automation is on.", body: "On iOS 27, open Shortcuts, go to Library, then Automation, and make sure the switch next to that app is on. On iOS 26 and earlier, open the Automation tab and make sure the automation for that app is there and set to Run Immediately." },
+  { lead: "Just updated to iOS 27?", body: "Your automations come with you, but check that each one is still on. If one asks before it runs, open it, tap Edit if you see it, then tap the arrow next to Opened and turn off Confirm Before Run." },
   { lead: "Check you're not paused.", body: "If you paused reflections for an hour or a day, the mirror stays quiet until the pause ends. Reaches still count." },
-  { lead: "Re-run the setup.", body: "Open the mirror for that app and tap Fix setup. It re-checks each step and shows you the one that needs attention." },
+  { lead: "Did it come up a short while ago?", body: "After the reflection screen opens for an app, it waits an hour before it opens for that app again. In between, a push notification asks instead, or, if notifications are off, the app just opens. Your mirror counts every open either way. To change how long it waits, go to Settings in Impulse Mirror and tap Cooldown." },
+  { lead: "Go through the setup again.", body: "In Impulse Mirror, tap Add a Mirror and pick that app. If it says the app is connected, tap View setup instructions. The last step tests your mirror." },
 ];
 ---
 
@@ -19,10 +21,15 @@ const troubleshooting = [
 
     <h2>Setting up a mirror</h2>
     <p>
-      Each mirror needs a personal automation in Apple's Shortcuts app. Impulse
-      Mirror walks you through it step by step, with a picture of every tap.
-      Open the app, tap Add a Mirror, pick the app you want to notice, and
+      A mirror for an app needs a personal automation in Apple's Shortcuts app.
+      Impulse Mirror walks you through it step by step, with a picture of every
+      tap. Open the app, tap Add a Mirror, pick the app you want to notice, and
       follow along.
+    </p>
+    <p>
+      For something that isn't an app, like a book or a console game, tap Add a
+      Mirror, then Name your own mirror. You log each reach yourself with a
+      button, and there is nothing to set up.
     </p>
 
     <h2>The reflection isn't appearing</h2>

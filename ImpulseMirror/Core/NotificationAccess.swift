@@ -3,6 +3,9 @@ import Observation
 #if canImport(UserNotifications)
 import UserNotifications
 #endif
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Whether this device will actually deliver a push notification (0090), and
 /// the one place that asks it to.
@@ -51,6 +54,10 @@ enum NotificationAccess {
         // now is the same as nothing. Minimal needs a real alert.
         let allowed = status == .authorized
         set(allowed)
+        // What `hasAsked` promises, kept (0094): a device can be denied with
+        // no ask of ours behind it, and offering it the prompt would be a
+        // button that does nothing.
+        if status == .denied, !hasAsked { store.set(true, forKey: askedKey) }
         return allowed
     }
 
@@ -83,8 +90,7 @@ enum NotificationAccess {
             set(granted)
             return granted
         default:
-            set(false)
-            return false
+            return await refresh(center: center)
         }
     }
     #endif
@@ -118,6 +124,9 @@ final class NotificationState {
     static let shared = NotificationState()
 
     private(set) var allowed: Bool = NotificationAccess.allowed
+    /// True once iOS has spent its one prompt. From then on only iOS Settings
+    /// can turn notifications on, and a button has to say so (0094).
+    private(set) var asked: Bool = NotificationAccess.hasAsked
 
     private init() {}
 
@@ -131,16 +140,32 @@ final class NotificationState {
         #else
         let now = NotificationAccess.allowed
         #endif
-        // Guarded on an actual change (0067's rule): this runs on every
-        // activation, and an unconditional assignment re-renders every
-        // permission-aware view one frame after the app comes forward.
-        if allowed != now { allowed = now }
+        note(now)
         return now
     }
 
     /// Publish an answer we already have — the picker's request returns one,
     /// and re-asking the system for it would be a second round trip.
+    ///
+    /// Guarded on an actual change (0067's rule): a refresh runs on every
+    /// activation, and an unconditional assignment re-renders every
+    /// permission-aware view one frame after the app comes forward.
     func note(_ granted: Bool) {
         if allowed != granted { allowed = granted }
+        if asked != NotificationAccess.hasAsked { asked = NotificationAccess.hasAsked }
     }
+
+    #if os(iOS)
+    /// Turn notifications on, by whichever road is left (0094): the system's
+    /// one prompt, or iOS Settings once that has been spent.
+    func turnOn() {
+        guard asked else {
+            Task { note(await NotificationAccess.requestAlertDelivery()) }
+            return
+        }
+        if let url = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(url)
+        }
+    }
+    #endif
 }

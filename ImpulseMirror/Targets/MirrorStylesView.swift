@@ -1,11 +1,11 @@
 import SwiftUI
 import SwiftData
 
-/// Settings → Mirrors → **Mirror styles** (0090): every mirror, and how each
-/// one asks.
+/// Settings → Mirrors → **Mirror styles** (0090): every mirror that asks by
+/// itself, and how.
 ///
-/// A list, not a matrix. One row per tracked mirror with its style as the
-/// trailing value, tap to change. No "set all to" action in v1: with five
+/// A list, not a matrix. One row per mirror with its style as the trailing
+/// value, tap to change. No "set all to" action in v1: with five
 /// mirrors it saves nothing, and it is the kind of control that produces an
 /// unrecoverable oops.
 struct MirrorStylesView: View {
@@ -29,12 +29,15 @@ struct MirrorStylesView: View {
     /// while this screen sat in the stack — and for `NotificationAccess`,
     /// which is UserDefaults and observes nothing.
     @State private var targets: [Target] = []
+    /// Said instead of the list when it is empty, because an empty list no
+    /// longer means there are no mirrors (0094).
+    @State private var emptyNote = ""
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if targets.isEmpty {
-                    Text("You have no mirrors yet.")
+                    Text(emptyNote)
                         .font(.amBody)
                         .foregroundStyle(Tokens.textSecondary)
                         .padding(.top, Tokens.Space.l)
@@ -88,7 +91,12 @@ struct MirrorStylesView: View {
     private func reload() {
         // `TargetStore.tracked()` is this exact descriptor, and it reads the
         // same container the environment context does.
-        targets = TargetStore.shared.tracked()
+        let tracked = TargetStore.shared.tracked()
+        // A mirror that only asks when it is tapped has nothing to choose
+        // between (0094). It joins the list once an automation has fired.
+        targets = tracked.filter { !AutomationVerification.isByHandOnly($0) }
+        emptyNote = tracked.isEmpty ? "You have no mirrors yet."
+                                    : CustomMirrorCopy.noStylesYet
     }
 
     /// A mirror set to Minimal on a device that has since turned notifications
@@ -115,7 +123,8 @@ struct MirrorStylePicker: View {
     @Environment(\.modelContext) private var ctx
 
     var body: some View {
-        StylePickerView(app: target.displayName, current: target.mirrorStyle) { style in
+        StylePickerView(app: target.displayName, current: target.mirrorStyle,
+                        opensApp: !target.isCustom) { style in
             MirrorStyleWriter.apply(style, to: target, in: ctx)
         }
         .navigationTitle("Mirror Style")
@@ -125,18 +134,20 @@ struct MirrorStylePicker: View {
 
 /// Writing a style, in one place (0090) — because it is never only a field.
 ///
-/// Moving a mirror OFF Minimal has to sweep any question already delivered
-/// for it: a card sitting in Notification Center is still answerable, and its
-/// reply would write words for a style the user has just turned off.
+/// Changing a style has to sweep any question already delivered for the
+/// mirror: a card sitting in Notification Center is still answerable, and its
+/// reply would write words for a style the user has just turned off. That is
+/// Minimal's card, or since 0094 one a Standard mirror sent while its screen
+/// was being held back. Silent never sends one.
 enum MirrorStyleWriter {
     @MainActor
     static func apply(_ style: MirrorStyle, to target: Target, in ctx: ModelContext) {
         guard target.mirrorStyle != style else { return }
-        let wasNotification = target.mirrorStyle == .notification
+        let couldHaveAsked = target.mirrorStyle != .count
         target.mirrorStyle = style
         ctx.saveRecordingFailure()
         #if os(iOS)
-        if wasNotification {
+        if couldHaveAsked {
             OpenReflectNotice.clearPending(targetId: target.id)
         }
         #endif
@@ -149,6 +160,10 @@ enum MirrorStyleWriter {
 /// 2026-09-08, when the style became that flow's own first step
 /// (`AddMirrorFlow`): a setting sitting between two instruction steps read as
 /// belonging to neither.
+///
+/// A style that raises the reflection screen brings its cooldown along (0094).
+/// In here rather than beside this on the page, so a mirror that shows no style
+/// cannot be left with a length and nothing it applies to.
 struct MirrorStyleRow: View {
     let target: Target
     @Environment(\.modelContext) private var ctx
@@ -157,22 +172,12 @@ struct MirrorStyleRow: View {
         NavigationLink {
             MirrorStylePicker(target: target)
         } label: {
-            HStack(spacing: Tokens.Space.m) {
-                Text("Mirror style")
-                    .font(.amBody)
-                    .foregroundStyle(Tokens.textPrimary)
-                Spacer(minLength: Tokens.Space.s)
-                Text(target.mirrorStyle.label)
-                    .font(.amBody)
-                    .foregroundStyle(Tokens.textSecondary)
-                Image(systemName: "chevron.right")
-                    .font(.amCaption.weight(.semibold))
-                    .foregroundStyle(Tokens.textTertiary)
-            }
-            .padding(.horizontal, Tokens.Space.m)
-            .frame(minHeight: Tokens.rowHeight)
-            .contentShape(Rectangle())
+            SettingRow(title: "Mirror style", value: target.mirrorStyle.label)
         }
         .buttonStyle(.plain)
+        if ScreenCooldown.applies(to: target.mirrorStyle) {
+            CardDivider(inset: Tokens.Space.m)
+            CooldownRow(target: target)
+        }
     }
 }

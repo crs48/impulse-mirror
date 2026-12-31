@@ -98,8 +98,7 @@ enum Tokens {
 
     // MARK: Layout
 
-    /// Side margin on canvas screens (Claude-style; lines the ✕ up with the
-    /// status bar).
+    /// Side margin on canvas screens.
     static let gutter: CGFloat          = 16
     /// The raised card's corner radius (home mockup).
     static let cardRadius: CGFloat      = 20

@@ -15,10 +15,18 @@ The [Android app](https://github.com/dasomji/ImpulseMirrorAndroid) is an indepen
 
 ## What ships
 
-- Per-app reflection through Shortcuts on iPhone.
+- Per-app reflection through Shortcuts on iPhone, and a cooldown that sets how
+  often the reflection screen may open for one app.
+- Mirrors you name yourself, for a console game, a book, or an app the list
+  does not have.
 - Per-app reach charts, recent reflections, a journal, and pause controls.
-- Optional app lock and a JSON export of your reach log, reflections, tracked
-  apps, and observation coverage, available in Settings → Export your data.
+- An overview of one app or all of them, by day, week, month, year, or dates
+  you pick.
+- Optional app lock and a JSON export of your whole reach log, available in
+  Settings → Export your data. The file explains itself, so you can hand it to
+  an AI assistant, and says when each app was tracked. From the same screen you
+  can send a shorter text version, with a question to start from, to Claude,
+  ChatGPT, or another AI app you pick.
 - On-device storage with versioned SwiftData migrations. There is no account
   or iCloud sync, and the app does not measure time spent in other apps.
 
@@ -79,9 +87,10 @@ registered under that team. Extensions append `.Share` and `.WebExtension` to
 the base bundle ID. Keep `Signing.local.xcconfig` out of git.
 
 The complete Shortcuts interception loop needs a physical iPhone. Follow the
-in-app setup for each app: Shortcuts → Automation → when that app opens →
-**Reflect Before Opening**, configured to run immediately. The simulator can
-exercise UI and tests, but cannot prove that device automation loop.
+in-app setup for each app: it walks through an automation that runs
+**Reflect Before Opening** when that app opens, in the steps your version of iOS
+uses. The simulator can exercise UI and tests, but cannot prove that device
+automation loop.
 
 ## How it works
 

@@ -36,13 +36,22 @@ struct AppRow: View {
     /// ("Standard" → "Minimal"), and glyph-rolling prose is an artifact this
     /// row has already had removed once. (The home's own paused rows do swap
     /// their count for the word "Paused" under a `true`; that is one line
-    /// changing once, by an act of the user, and the width rule below keeps
-    /// it to a crossfade.)
+    /// changing once, by an act of the user, and the still copy in `beside`
+    /// keeps it to a crossfade.)
     ///
     /// Carries the transition AND the transaction it runs in: the two are
     /// the same decision, and split apart is how a transition ends up armed
     /// by something that never meant to arm it.
     var rollsDetail = false
+
+    /// The least width in which a name and its detail share a line: a name like
+    /// "Instagram" beside a detail like "14 today" (0094). With less, on a small
+    /// phone or with large text, the detail goes under the name, where neither has
+    /// to be broken up.
+    ///
+    /// Asked of the row and not of its two texts, so the rows of a card all do the
+    /// same, and none of them changes its shape while its count does.
+    @ScaledMetric(relativeTo: .body) private var sharedLine: CGFloat = 164
 
     var body: some View {
         HStack(spacing: Tokens.Space.m) {
@@ -54,51 +63,8 @@ struct AppRow: View {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(Tokens.chip)
                 )
-            Text(name)
-                .font(.amBody)
-                .foregroundStyle(Tokens.textPrimary)
-                // The name gets the width it needs first, and the detail
-                // takes what is left (2026-09-08). Without this the two
-                // negotiate as equals, so anything that momentarily makes the
-                // detail claim a lot of width starves the name — and an
-                // animating `.numericText()` is exactly that. The result was
-                // a name squeezed to one character per line, a row grown
-                // several times its height, and the rest of the card pushed
-                // down the screen: the launch jump, and it is a Text laid out
-                // at a width nothing here ever intended to give it. A row
-                // whose name genuinely does not fit is a wrap; a row mid-roll
-                // is not that, and this is the line that tells them apart.
-                .layoutPriority(1)
-            Spacer(minLength: Tokens.Space.s)
-            if let detailSymbol {
-                Image(systemName: detailSymbol)
-                    .font(.amBody)
-                    .foregroundStyle(Tokens.textSecondary)
-                    .accessibilityLabel(detailSymbolLabel ?? "")
-            } else if let detail {
-                Text(detail)
-                    .font(.amBody)
-                    .foregroundStyle(Tokens.textSecondary)
-                    // "14 today" is one line or it is wrong. It never needed
-                    // saying while the name and the detail split the width
-                    // evenly; it needs saying now that the name takes its
-                    // share first, and it is the other half of never seeing
-                    // this text stacked a letter at a time.
-                    .lineLimit(1)
-                    // 0073 — the home's day counts roll rather than pop as
-                    // the strip moves. On this Text ONLY: on the whole row
-                    // it glyph-rolled the app name too.
-                    .contentTransition(rollsDetail ? .numericText() : .identity)
-                    // The transaction it rolls in, on the same Text as the
-                    // transition (2026-09-08). A swipe writes the day through
-                    // a scroll binding, outside any animation, so without
-                    // this the roll fires only for the toolbar's "Today" and
-                    // the VoiceOver actions, which animate explicitly. It
-                    // lived on the whole mirrors card in `HomeScroll` until
-                    // this pass; here it can reach nothing but the count.
-                    .animation(rollsDetail ? .easeInOut(duration: 0.18) : nil,
-                               value: detail)
-            }
+            words
+                .frame(maxWidth: .infinity, alignment: .leading)
             switch accessory {
             case .chevron:
                 Image(systemName: "chevron.right")
@@ -113,7 +79,73 @@ struct AppRow: View {
             }
         }
         .padding(.horizontal, Tokens.Space.m)
+        // Exactly what the 44pt chip leaves of the row, so it only shows where the
+        // text is taller than the chip: a long typed name, or large type (0094).
+        .padding(.vertical, Tokens.Space.s)
         .frame(minHeight: Tokens.rowHeight)
         .contentShape(Rectangle())
+    }
+
+    private var words: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Tokens.Space.m) {
+                title.frame(maxWidth: .infinity, alignment: .leading)
+                if let detailSymbol { glyph(detailSymbol) } else if let detail { beside(detail) }
+            }
+            .frame(idealWidth: sharedLine)
+            VStack(alignment: .leading, spacing: 2) {
+                title
+                if let detailSymbol { glyph(detailSymbol) } else if let detail { text(detail) }
+            }
+        }
+    }
+
+    private var title: some View {
+        Text(name)
+            .font(.amBody)
+            .foregroundStyle(Tokens.textPrimary)
+    }
+
+    /// "14 today", on one line and never cut, whatever the name beside it wants: a
+    /// typed one runs to fifty characters, and wraps in the rest of the row (0094).
+    ///
+    /// The width is that of a copy that keeps still. A text that rolls asks for much
+    /// more than it needs, and the name paid for it (2026-09-08): it was squeezed to
+    /// one character per line, the row grew to several times its height, and the
+    /// rest of the card was pushed down the screen. That was the launch jump.
+    private func beside(_ detail: String) -> some View {
+        text(detail)
+            .hidden()
+            .overlay(alignment: .topTrailing) {
+                text(detail)
+                    .fixedSize()
+                    // 0073: the home's day counts roll rather than pop as the
+                    // strip moves. On this Text ONLY: on the whole row it
+                    // glyph-rolled the app name too.
+                    .contentTransition(rollsDetail ? .numericText() : .identity)
+                    // The transaction it rolls in, on the same Text as the
+                    // transition (2026-09-08). A swipe writes the day through a
+                    // scroll binding, outside any animation, so without this the
+                    // roll fires only for the toolbar's "Today" and the VoiceOver
+                    // actions, which animate explicitly. It lived on the whole
+                    // mirrors card in `HomeScroll` until then; here it can reach
+                    // nothing but the count.
+                    .animation(rollsDetail ? .easeInOut(duration: 0.18) : nil, value: detail)
+            }
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    private func text(_ detail: String) -> some View {
+        Text(detail)
+            .font(.amBody)
+            .foregroundStyle(Tokens.textSecondary)
+    }
+
+    private func glyph(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.amBody)
+            .foregroundStyle(Tokens.textSecondary)
+            .accessibilityLabel(detailSymbolLabel ?? "")
     }
 }

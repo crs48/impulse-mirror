@@ -30,15 +30,14 @@ struct AppSetupView: View {
         // "Set Up <App>", so the guide skips its own title and its bar-less
         // top inset.
         // The style is not offered here (2026-09-08). 0090 put it on this
-        // screen as a row, and inside a six-step instruction card a setting
+        // screen as a row, and inside a card of numbered steps a setting
         // read as a stray control belonging to neither the step above it nor
         // the one below. It is `AddMirrorFlow`'s first step now, asked and
         // answered before any of this — the order onboarding has always used.
         ShortcutSetupGuide(target: target, onDone: onDone,
                            onUntrack: onUntrack == nil ? nil : { confirmingRemoval = true },
                            chrome: .underNavigationBar)
-            .removalConfirm(app: target.displayName, targetId: target.id,
-                            isPresented: $confirmingRemoval,
+            .removalConfirm(target, isPresented: $confirmingRemoval,
                             pending: $pendingRemoval) { onUntrack?() }
     }
 }
@@ -46,8 +45,7 @@ struct AppSetupView: View {
 /// The shared confirm-drawer wiring (0076's `RemoveMirrorSheet`, hosted the
 /// same way `MirrorView` hosts it), so every removal surface asks first.
 private struct RemovalConfirm: ViewModifier {
-    let app: String
-    let targetId: UUID
+    let target: Target
     @Binding var isPresented: Bool
     @Binding var pending: Bool
     let perform: () -> Void
@@ -61,7 +59,7 @@ private struct RemovalConfirm: ViewModifier {
                 perform()
             }
         } content: {
-            RemoveMirrorSheet(app: app, hasHistory: hasHistory) {
+            RemoveMirrorSheet(target: target, hasHistory: hasHistory) {
                 pending = true
             }
         }
@@ -70,7 +68,7 @@ private struct RemovalConfirm: ViewModifier {
     /// Same rule as `MirrorView.hasHistory`: every reach, so an app whose
     /// only content is journal reflections still hears "history is kept".
     private var hasHistory: Bool {
-        let id = targetId
+        let id = target.id
         var d = FetchDescriptor<Reach>(predicate: #Predicate { $0.target?.id == id })
         d.fetchLimit = 1
         return ((try? ctx.fetchCount(d)) ?? 0) > 0
@@ -78,17 +76,17 @@ private struct RemovalConfirm: ViewModifier {
 }
 
 extension View {
-    func removalConfirm(app: String, targetId: UUID,
+    func removalConfirm(_ target: Target,
                         isPresented: Binding<Bool>, pending: Binding<Bool>,
                         perform: @escaping () -> Void) -> some View {
-        modifier(RemovalConfirm(app: app, targetId: targetId,
+        modifier(RemovalConfirm(target: target,
                                 isPresented: isPresented, pending: pending,
                                 perform: perform))
     }
 }
 
 /// The working mirror's sheet (0078 device feedback, 2026-08-24). Tapping an
-/// already-connected app in the catalog used to reopen the six-step guide,
+/// already-connected app in the catalog used to reopen the setup guide,
 /// which read as "something here is unfinished". A mirror whose automation
 /// has fired needs no instructions: this shows the one fact (it works) and
 /// the one act left (remove). `TrackedAppsView` decides between this and the
@@ -155,8 +153,7 @@ struct MirrorManageView: View {
         .padding(.top, Tokens.Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Tokens.surface.ignoresSafeArea())
-        .removalConfirm(app: app, targetId: target.id,
-                        isPresented: $confirmingRemoval,
+        .removalConfirm(target, isPresented: $confirmingRemoval,
                         pending: $pendingRemoval) { onUntrack?() }
     }
 }

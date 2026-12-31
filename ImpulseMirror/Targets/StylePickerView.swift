@@ -24,6 +24,9 @@ struct StylePickerView: View {
     /// What the mirror is set to now. The picker opens on it and, if the user
     /// backs out, it is what stands.
     let current: MirrorStyle
+    /// Can we send the person on to this app afterwards? Only Standard's
+    /// description depends on it (`MirrorStyle.blurb`).
+    var opensApp: Bool = true
     /// The button's title: "Continue" inside onboarding, "Done" everywhere
     /// else. Both commit; the word is the only difference.
     var commitTitle: String = "Done"
@@ -56,7 +59,6 @@ struct StylePickerView: View {
     /// thing it warned about was fixed.
     @State private var access = NotificationState.shared
 
-    @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// What is selected right now.
@@ -70,7 +72,7 @@ struct StylePickerView: View {
     /// `onChange` and a branch in `.task` keeping it in step with values the
     /// view already watches.
     private var refused: Bool {
-        style == .notification && !access.allowed && NotificationAccess.hasAsked
+        style == .notification && !access.allowed && access.asked
     }
 
     var body: some View {
@@ -100,7 +102,7 @@ struct StylePickerView: View {
                     .padding(.top, Tokens.Space.l)
 
                 VStack(alignment: .leading, spacing: Tokens.Space.s) {
-                    Text(style.blurb(app: app))
+                    Text(style.blurb(app: app, opensApp: opensApp))
                         .font(.amBody)
                         .foregroundStyle(Tokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -174,47 +176,13 @@ struct StylePickerView: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// The note sits on `Tokens.chip`, and everything in it is therefore
-    /// `onChip` ink (device, 2026-09-07 — "error message looks bad and
-    /// illegible").
-    ///
-    /// The trap is the one `Chip` already documents: the sand does NOT darken
-    /// at night, so `textPrimary`, which inverts to bone, is light ink on a
-    /// light card. Shipped that way this read as a blank sand block at night
-    /// with a ghost of a sentence on it, and its Open Settings button — the
-    /// one way out of the state the note is about — was invisible entirely.
     private var refusedNote: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.m) {
-            Text("Notifications are off. Turn them on in Settings to use \(MirrorStyle.notification.label).")
-                .font(.amBody)
-                .foregroundStyle(Tokens.onChip)
-                .fixedSize(horizontal: false, vertical: true)
-            Button {
-                #if os(iOS)
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                #endif
-            } label: {
-                Text("Open Settings")
-                    .font(.amAction)
-                    .foregroundStyle(Tokens.onChip)
-                    .padding(.horizontal, Tokens.Space.l)
-                    .frame(height: Tokens.secondaryHeight)
-                    .overlay(
-                        Capsule().strokeBorder(Tokens.outlineOnChip,
-                                               lineWidth: Tokens.outlineWidth)
-                    )
-                    .contentShape(Capsule())
-            }
-            // `.pressable`, like every other bordered capsule in the app: the
-            // plain style silently dropped the design system's press feedback.
-            .buttonStyle(.pressable)
+        SandNote(text: "Notifications are off. Turn them on in Settings to use \(MirrorStyle.notification.label).",
+                 action: "Open Settings") {
+            #if os(iOS)
+            access.turnOn()
+            #endif
         }
-        .padding(Tokens.Space.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: Tokens.bannerRadius, style: .continuous)
-                .fill(Tokens.chip)
-        )
     }
 
     /// The commit. Everything but Minimal is free; Minimal asks first.

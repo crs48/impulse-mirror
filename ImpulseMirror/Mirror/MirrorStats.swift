@@ -11,6 +11,7 @@ enum MirrorStats {
     /// user started deliberately from the mirror is journaling, not a reach —
     /// 0054) and a `closeIntent` one (a session note answered after the app
     /// closed — 0087; the session's reach was already counted at the open).
+    /// `byHand` starts from the mirror too, but it is a reach, so it counts (0094).
     /// One exclusion here keeps both out of the mirror, the weekly digest, and
     /// the research corpus at once, since all three consume this output.
     static let uncounted: Set<String> =
@@ -79,8 +80,27 @@ enum MirrorStats {
     /// 24 buckets, index == hour.
     @MainActor
     static func byHour(_ reaches: [Reach], calendar: Calendar = .current) -> [Int] {
+        byHour(reaches.map(\.at), calendar: calendar)
+    }
+
+    /// The same, from dates that were already read off their rows. A model is slow
+    /// to read, and the Overview counts a year of them three ways (0094).
+    static func byHour(_ dates: [Date], calendar: Calendar = .current) -> [Int] {
         var counts = [Int](repeating: 0, count: 24)
-        for r in reaches { counts[calendar.component(.hour, from: r.at)] += 1 }
+        for at in dates { counts[calendar.component(.hour, from: at)] += 1 }
+        return counts
+    }
+
+    /// How many of these dates fall in each of these stretches (0094): the
+    /// Overview's days, weeks and months, which are the calendar's rather than a
+    /// fixed number of days back from today. Oldest stretch first, and half-open
+    /// like every other range here.
+    static func counts(_ dates: [Date], in spans: [DateInterval]) -> [Int] {
+        var counts = [Int](repeating: 0, count: spans.count)
+        let ends = spans.map(\.end)
+        for at in dates {
+            if let i = ends.firstIndex(where: { at < $0 }), at >= spans[i].start { counts[i] += 1 }
+        }
         return counts
     }
 
@@ -94,6 +114,19 @@ enum MirrorStats {
             if sum > best.sum { best = (start, sum) }
         }
         return best.start
+    }
+
+    /// The same three hours, but only when they stand out (0094): ten reaches more
+    /// than any other three hours, and half as many again.
+    ///
+    /// Some three hours are always the heaviest. Out of a few reaches, or a day
+    /// spread evenly, that is chance, and with two busy times a day it is half
+    /// the story.
+    static func clearPeakStart(_ hourCounts: [Int]) -> Int? {
+        guard let start = peakWindowStart(hourCounts) else { return nil }
+        func sum(_ from: Int) -> Int { (0..<3).reduce(0) { $0 + hourCounts[(from + $1) % 24] } }
+        let (peak, next) = (sum(start), (3...21).map { sum(start + $0) }.max() ?? 0)
+        return peak >= next + 10 && peak * 2 >= next * 3 ? start : nil
     }
 
     // MARK: - Trend

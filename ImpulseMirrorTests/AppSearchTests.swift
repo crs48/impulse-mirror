@@ -43,6 +43,14 @@ final class AppSearchTests: XCTestCase {
         XCTAssertEqual(ranked(["ESPN"], "espn"), ["ESPN"])
     }
 
+    /// People name mirrors with accents and search for them without (0094).
+    func testSearchSetsAccentsAsideInBothDirections() {
+        XCTAssertEqual(ranked(["Pokémon", "Poker"], "pokem"), ["Pokémon"])
+        XCTAssertEqual(ranked(["Pokemon GO"], "pokémon"), ["Pokemon GO"])
+        XCTAssertEqual(ranked(["Mon Été", "Été"], "ete"), ["Été", "Mon Été"],
+                       "an accent must not cost a name its prefix rank")
+    }
+
     func testNoMatchesIsEmptyRatherThanEverything() {
         XCTAssertTrue(ranked(["Reddit", "Slack"], "zzz").isEmpty)
     }
@@ -224,6 +232,15 @@ final class CatalogSectionsTests: XCTestCase {
         XCTAssertEqual(AppSearch.indexLetter("eBay"), "E")
     }
 
+    /// Names people type themselves land in the same list (0094).
+    func testAnAccentFilesUnderItsPlainLetterAndOtherScriptsUnderTheirOwn() {
+        XCTAssertEqual(AppSearch.indexLetter("Été"), "E")
+        XCTAssertEqual(AppSearch.indexLetter("ångström"), "A")
+        XCTAssertEqual(AppSearch.indexLetter("東京"), "東")
+        XCTAssertEqual(AppSearch.indexLetter("книга"), "К")
+        XCTAssertEqual(AppSearch.indexLetter("🎮"), "#")
+    }
+
     @MainActor
     func testRowsWithinASectionAreAlphabetical() {
         for section in sections(query: "") {
@@ -304,17 +321,20 @@ final class SchemeVerificationTests: XCTestCase {
             .replacingOccurrences(of: "ImpulseMirrorTests/AppSearchTests.swift",
                                   with: "ImpulseMirror/Core/SchemeRegistry.swift"),
             encoding: .utf8)
-        // Split on "tried:", not on whitespace: the names are padded, and a
+        // Split on the marker, not on whitespace: the names are padded, and a
         // first-word comparison collides "Amazon Music" with Amazon and
-        // "Pocket Casts" with Pocket.
-        let wanted = source
-            .split(separator: "\n")
-            .filter { $0.hasPrefix("    //   ") && $0.contains("tried:") }
-            .compactMap { line -> String? in
-                line.dropFirst(9).components(separatedBy: "tried:").first?
-                    .trimmingCharacters(in: .whitespaces)
-            }
-        XCTAssertFalse(wanted.isEmpty, "the wishlist parser has drifted from the format")
+        // "Pocket Casts" with Pocket. `guess:` is a candidate nobody has
+        // tapped yet (0094).
+        let wanted = ["tried: ", "guess: "].flatMap { marker in
+            source
+                .split(separator: "\n")
+                .filter { $0.hasPrefix("    //   ") && $0.contains(marker) }
+                .compactMap { line -> String? in
+                    line.dropFirst(9).components(separatedBy: marker).first?
+                        .trimmingCharacters(in: .whitespaces)
+                }
+        }
+        XCTAssertTrue(wanted.contains("BBC News"), "the wishlist parser has drifted from the format")
         let shipped = Set(SchemeRegistry.known.map(\.name))
         for name in wanted {
             XCTAssertFalse(shipped.contains(name),
